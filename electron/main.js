@@ -1,5 +1,5 @@
 // Onda — processus principal Electron (Windows) : fenêtre, zone de notification, agent audio local et mises à jour.
-const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, Tray, nativeImage, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, Tray, nativeImage, nativeTheme, globalShortcut, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -13,7 +13,7 @@ const APP_DIR = path.join(__dirname, '..', 'app');
 const REPO = 'PrimeSyntaxTiktok/Onda';
 const VERSION = app.getVersion();
 const HIDDEN = process.argv.includes('--hidden');
-let win = null, tray = null, agent = null, quitting = false;
+let win = null, tray = null, agent = null, player = null, quitting = false;
 
 app.setAppUserModelId('com.primesyntax.onda');
 if (process.env.ONDA_DATA) app.setPath('userData', process.env.ONDA_DATA);
@@ -45,6 +45,7 @@ function setSetting(key, value) {
     s.autostart = !!value;
   }
   if (key === 'tray') s.tray = !!value;
+  if (key === 'sink') { s.sink = String(value || '').slice(0, 200); if (player && !player.isDestroyed()) player.webContents.send('onda:play', { t: 'sink', id: s.sink }); }
   writeSettings(s);
   return getSettings();
 }
@@ -135,12 +136,41 @@ function startAgent() {
   agent = new Agent({ appDir: APP_DIR, dataDir: app.getPath('userData'), enginePath: enginePath(), version: VERSION, port: process.env.ONDA_PORT });
   agent.on('log', m => { if (!app.isPackaged) console.log('[onda]', m); });
   agent.on('clients', () => updateTray());
+  agent.on('changed', () => updateTray());
   agent.on('audio', () => updateTray());
+  agent.on('hotkeys', list => registerHotkeys(list));
   const listen = tries => agent.start().then(() => { agentError = null; }).catch(e => {
     agentError = e.code === 'EADDRINUSE' ? `Le port ${agent.port} est déjà utilisé` : e.message;
     if (tries < 40) setTimeout(() => { try { agent.server.close(); } catch (er) { /* */ } listen(tries + 1); }, 3000);
   });
   listen(0);
+}
+
+/* ───────── Lecteur de sons et de voix (fenêtre invisible) ───────── */
+function createPlayer() {
+  player = new BrowserWindow({
+    show: false, width: 200, height: 200, skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, 'player-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', devTools: !app.isPackaged },
+  });
+  player.loadURL('app://onda/player.html');
+  player.webContents.once('did-finish-load', () => {
+    const sink = readSettings().sink;
+    if (sink) player.webContents.send('onda:play', { t: 'sink', id: sink });
+    player.webContents.send('onda:play', { t: 'master', vol: agent.cfg.soundVol });
+    agent.setPlayer(msg => { if (player && !player.isDestroyed()) player.webContents.send('onda:play', msg); });
+  });
+  player.webContents.on('render-process-gone', () => { agent.setPlayer(null); setTimeout(() => { if (!quitting) createPlayer(); }, 1500); });
+}
+
+/* ───────── Raccourcis clavier globaux ───────── */
+function registerHotkeys(list) {
+  if (!app.isReady()) { app.whenReady().then(() => registerHotkeys(list)); return; }
+  globalShortcut.unregisterAll();
+  const failed = [];
+  for (const h of list) {
+    try { if (!globalShortcut.register(h.accel, () => agent.runAction(h.act))) failed.push(h.accel); } catch (e) { failed.push(h.accel); }
+  }
+  agent.hotkeyResult(failed);
 }
 
 /* ───────── Zone de notification ───────── */
@@ -149,7 +179,8 @@ function updateTray() {
   if (!tray || !agent) return;
   const a = agent.audio, mic = a && a.in;
   const remotes = [...agent.clients].filter(c => c.auth && !c.local).length;
-  const key = [mic ? mic.mute : '-', remotes].join('|');
+  const live = !!agent.cfg.live.start, panic = !!agent.panic;
+  const key = [mic ? mic.mute : '-', remotes, live, panic].join('|');
   if (key === trayKey) return;
   trayKey = key;
   tray.setToolTip(`Onda — ${mic ? (mic.mute ? 'micro coupé' : 'micro ouvert') : 'aucun micro'}${remotes ? ` · ${remotes} télécommande${remotes > 1 ? 's' : ''}` : ''}`);
@@ -157,6 +188,9 @@ function updateTray() {
     { label: 'Ouvrir Onda', click: showWindow },
     { type: 'separator' },
     { label: mic && mic.mute ? 'Rouvrir le micro' : 'Couper le micro', enabled: !!mic, click: () => agent.send({ c: 'mute', target: 'in', v: !(mic && mic.mute) }) },
+    { label: panic ? 'Rétablir le son' : 'Coupure d’urgence', click: () => agent.togglePanic() },
+    { label: live ? 'Arrêter le chrono du live' : 'Démarrer le chrono du live', click: () => agent.runAction({ t: 'live' }) },
+    { label: 'Arrêter tous les sons', click: () => agent.stopSounds() },
     { type: 'separator' },
     { label: 'Quitter Onda', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -224,12 +258,24 @@ app.whenReady().then(() => {
   protocol.handle('app', req => {
     const { pathname } = new URL(req.url);
     const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+    if (rel.startsWith('__sounds/')) {
+      const dir = path.join(app.getPath('userData'), 'sounds');
+      const f = path.normalize(path.join(dir, path.basename(rel)));
+      if (!f.startsWith(dir + path.sep) || !fs.existsSync(f)) return new Response('Introuvable', { status: 404 });
+      return net.fetch(pathToFileURL(f).toString());
+    }
     const file = path.normalize(path.join(APP_DIR, rel));
     if (!file.startsWith(APP_DIR)) return new Response('Interdit', { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
   });
 
   startAgent();
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'speaker-selection'));
+  ipcMain.on('onda:player-event', (e, ev) => { if (player && e.sender === player.webContents) agent.playerEvent(ev); });
+  ipcMain.handle('onda:sinks', async () => {
+    if (!player || player.isDestroyed()) return [];
+    try { return await player.webContents.executeJavaScript('window.__sinks ? window.__sinks() : []'); } catch (err) { return []; }
+  });
 
   ipcMain.handle('onda:info', () => ({ port: agent.port, token: agent.localToken, error: agentError }));
   ipcMain.handle('onda:settings', () => getSettings());
@@ -242,11 +288,13 @@ app.whenReady().then(() => {
   });
 
   createTray();
+  createPlayer();
   createWindow(HIDDEN);
   if (app.isPackaged) setInterval(() => checkUpdate(), 4 * 60 * 60 * 1000);
 });
 
 app.on('before-quit', () => { quitting = true; if (agent) agent.stop(); });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) { /* */ } });
 app.on('window-all-closed', () => { if (quitting || !readSettings().tray) app.quit(); });
 // Une mise à jour téléchargée s'installe quand on quitte Onda.
 app.on('will-quit', () => {

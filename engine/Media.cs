@@ -47,10 +47,34 @@ namespace Onda.Engine
             string a = cmd.TryGetValue("a", out var x) ? x as string : "toggle";
             string app = cmd.TryGetValue("app", out var y) ? y as string : null;
             var s = mgr == null ? null : (app != null ? mgr.GetSessions().FirstOrDefault(z => z.SourceAppUserModelId == app) : null) ?? mgr.GetCurrentSession();
-            if (s == null) { Keys.Media(a); return; }
+            if (s == null) { if (a != "seek" && a != "shuffle" && a != "repeat") Keys.Media(a); return; }
             bool ok;
             switch (a)
             {
+                case "seek":
+                    {
+                        double sec = cmd.TryGetValue("pos", out var p) && p != null ? Convert.ToDouble(p) : 0;
+                        var tl = s.GetTimelineProperties();
+                        var start = tl == null ? TimeSpan.Zero : tl.StartTime;
+                        s.TryChangePlaybackPositionAsync((start + TimeSpan.FromSeconds(Math.Max(0, sec))).Ticks).AsTask().Wait(1500);
+                        return;
+                    }
+                case "shuffle":
+                    {
+                        var pb0 = s.GetPlaybackInfo();
+                        bool cur = pb0?.IsShuffleActive ?? false;
+                        s.TryChangeShuffleActiveAsync(!cur).AsTask().Wait(1500);
+                        return;
+                    }
+                case "repeat":
+                    {
+                        var pb0 = s.GetPlaybackInfo();
+                        var mode = pb0?.AutoRepeatMode ?? Windows.Media.MediaPlaybackAutoRepeatMode.None;
+                        var next = mode == Windows.Media.MediaPlaybackAutoRepeatMode.None ? Windows.Media.MediaPlaybackAutoRepeatMode.List
+                            : mode == Windows.Media.MediaPlaybackAutoRepeatMode.List ? Windows.Media.MediaPlaybackAutoRepeatMode.Track : Windows.Media.MediaPlaybackAutoRepeatMode.None;
+                        s.TryChangeAutoRepeatModeAsync(next).AsTask().Wait(1500);
+                        return;
+                    }
                 case "play": ok = s.TryPlayAsync().AsTask().Result; break;
                 case "pause": ok = s.TryPauseAsync().AsTask().Result; break;
                 case "next": ok = s.TrySkipNextAsync().AsTask().Result; break;
@@ -83,8 +107,35 @@ namespace Onda.Engine
                 var pb = s.GetPlaybackInfo();
                 string status = pb == null ? "stopped" : pb.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? "playing"
                     : pb.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused ? "paused" : "stopped";
+                double pos = 0, dur = 0;
+                try
+                {
+                    var tl = s.GetTimelineProperties();
+                    if (tl != null)
+                    {
+                        dur = (tl.EndTime - tl.StartTime).TotalSeconds;
+                        pos = (tl.Position - tl.StartTime).TotalSeconds;
+                        if (status == "playing" && tl.LastUpdatedTime.Year > 2000)
+                            pos += Math.Max(0, (DateTimeOffset.Now - tl.LastUpdatedTime).TotalSeconds) * (pb?.PlaybackRate ?? 1.0);
+                        if (dur > 0) pos = Math.Min(pos, dur);
+                        if (dur < 1 || dur > 86400) { dur = 0; pos = 0; }
+                    }
+                }
+                catch { }
+                string repeat = "none";
+                try
+                {
+                    var rm = pb?.AutoRepeatMode;
+                    repeat = rm == Windows.Media.MediaPlaybackAutoRepeatMode.Track ? "track" : rm == Windows.Media.MediaPlaybackAutoRepeatMode.List ? "list" : "none";
+                }
+                catch { }
                 list.Add(new Dictionary<string, object>
                 {
+                    ["pos"] = Math.Round(pos, 1),
+                    ["dur"] = Math.Round(dur, 1),
+                    ["seek"] = pb?.Controls?.IsPlaybackPositionEnabled ?? false,
+                    ["shuffle"] = (pb?.Controls?.IsShuffleEnabled ?? false) ? (object)(pb?.IsShuffleActive ?? false) : null,
+                    ["repeat"] = (pb?.Controls?.IsRepeatEnabled ?? false) ? repeat : null,
                     ["app"] = s.SourceAppUserModelId,
                     ["name"] = AppName(s.SourceAppUserModelId),
                     ["title"] = title,

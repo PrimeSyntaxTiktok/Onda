@@ -6,6 +6,11 @@ Télécommande audio pour les lives TikTok (TikTok LIVE Studio) : micro, volume 
 - **Android** : Capacitor 6 (`android/`), même interface que le web (`app/`).
 - **Navigateur** : la télécommande est servie par le PC lui-même (`http://<ip-du-pc>:47800`). La version GitHub Pages sert de page de présentation et de démo (`#demo`).
 
+Fonctions : micro avec anneau de niveau, mixeur par appli (solo, ducking automatique, limiteur), lecture en cours (progression, aléatoire, répétition), scènes avec annulation, deck de sons (15 intégrés + sons envoyés), voix du PC, actions en plusieurs étapes, coupure d'urgence, chrono et minuteur, favoris, raccourcis clavier globaux.
+
+- **Sons et voix** : joués par une fenêtre cachée (`app/player.html`, WebAudio + synthèse vocale), sortie choisie dans Réglages.
+- **Incrustation vidéo** : `http://127.0.0.1:47800/overlay.html` (lecture seule, depuis le PC uniquement) ; options `?style=mini`, `?only=music,chrono,timer,mic`, `?pos=bottom-right`, `?hidepaused`, `?demo`.
+
 ## Développement
 ```
 npm install --ignore-scripts      # puis copier node_modules/electron/dist depuis un autre projet si besoin

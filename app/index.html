@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#07070c">
+  <meta name="theme-color" content="#05060b">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Onda — télécommande audio pour tes lives : micro, volume du PC, musique et applis.">
+  <meta name="description" content="Onda — télécommande audio pour tes lives : micro, volume du PC, musique, applis, sons et macros.">
   <title>Onda</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="img/favicon.png">
@@ -14,82 +14,180 @@
 </head>
 <body>
   <div id="app" class="booting">
-    <header class="top">
-      <div class="brand"><span class="logo" id="logo"></span><span class="word">Onda</span></div>
-      <button class="pc" id="pcChip" type="button" hidden><span class="dot"></span><span class="pc-name" id="pcName"></span></button>
-      <div class="top-actions">
-        <button class="icon-btn" id="btnSettings" type="button" aria-label="Réglages" hidden></button>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+    <aside class="rail" id="rail" hidden>
+      <div class="rail-logo" id="railLogo"></div>
+      <nav class="rail-nav">
+        <button type="button" data-go="live"><span data-ic="home"></span><b>Direct</b></button>
+        <button type="button" data-go="mixer"><span data-ic="sliders"></span><b>Mixeur</b></button>
+        <button type="button" data-go="deck"><span data-ic="deck"></span><b>Deck</b></button>
+        <button type="button" data-go="settings"><span data-ic="gear"></span><b>Réglages</b></button>
+      </nav>
+      <div class="rail-foot" id="railFoot"></div>
+    </aside>
+
+    <div class="shell" id="shell">
+      <header class="top" id="top">
+        <div class="brand"><span class="logo" id="logo"></span><span class="word">Onda</span></div>
+        <h1 class="page-title" id="pageTitle"></h1>
+        <div class="top-actions" id="topActions" hidden>
+          <button class="onair" id="onAir" type="button"><span class="rec"></span><span class="onair-t" id="onAirT">Hors live</span></button>
+          <button class="panic-btn" id="panicBtn" type="button" aria-label="Coupure d’urgence"></button>
+          <button class="pc" id="pcChip" type="button"><span class="dot"></span><span class="pc-name" id="pcName"></span></button>
+        </div>
+      </header>
+
+      <div class="panic-bar" id="panicBar" hidden>
+        <span class="pb-ic" id="panicIc"></span>
+        <div class="pb-txt"><b>Coupure d’urgence</b><span>Micro, applis et sons coupés</span></div>
+        <button class="pb-go" id="panicOff" type="button">Tout rétablir</button>
       </div>
-    </header>
 
-    <main id="console" class="console" hidden>
-      <section class="col col-live" data-tab="live">
-        <div class="card hero">
-          <button class="mic" id="micBtn" type="button" aria-pressed="false">
-            <span class="mic-glow"></span>
-            <span class="mic-ring"></span>
-            <span class="mic-core" id="micIcon"></span>
-          </button>
-          <div class="mic-label"><strong id="micState">Micro</strong><span id="micName"></span></div>
-          <div class="hero-faders">
-            <div class="strip strip-in">
-              <span class="strip-ic" id="inIc"></span>
-              <div class="fader" id="faderIn" data-target="in"></div>
+      <main id="console" class="console" hidden>
+        <!-- ───── Direct ───── -->
+        <section class="page page-live" data-page="live">
+          <div class="panel mic-card" id="micCard">
+            <div class="mic-top">
+              <span class="tag" id="micQuality"></span>
+              <button class="ghost-ic" id="micDevBtn" type="button" aria-label="Choisir le micro"></button>
             </div>
-            <div class="strip strip-out">
-              <button class="strip-ic btn-mute" id="outMute" type="button" aria-label="Couper le son du PC"></button>
-              <div class="fader" id="faderOut" data-target="out"></div>
+            <button class="mic" id="micBtn" type="button" aria-pressed="false">
+              <span class="mic-halo"></span>
+              <span class="mic-ring"></span>
+              <span class="mic-track"></span>
+              <span class="mic-core" id="micIcon"></span>
+            </button>
+            <div class="mic-label"><strong id="micState">Micro</strong><span id="micName"></span></div>
+            <div class="db-meter" id="micMeter"><i class="dbm-fill"></i><i class="dbm-peak"></i><i class="dbm-th" id="micTh"></i></div>
+            <div class="db-scale"><span>-60</span><span>-40</span><span>-20</span><span>-6</span><span>0 dB</span></div>
+            <div class="fader-row"><span class="fr-ic" id="inIc"></span><div class="fader" id="faderIn"></div></div>
+            <div class="quick">
+              <button class="qt" id="qDuck" type="button"><span class="qt-ic" id="qDuckIc"></span><span class="qt-t"><b>Ducking</b><small id="qDuckS"></small></span></button>
+              <button class="qt" id="qHold" type="button"><span class="qt-ic" id="qHoldIc"></span><span class="qt-t"><b>Toux</b><small>Maintenir</small></span></button>
             </div>
-            <div class="out-name" id="outName"></div>
           </div>
-        </div>
 
-        <div class="card media" id="media">
-          <div class="cover" id="cover"></div>
-          <div class="media-meta">
-            <div class="media-title" id="mediaTitle">Aucune lecture</div>
-            <div class="media-artist" id="mediaArtist"></div>
-            <div class="media-app" id="mediaApp"></div>
+          <div class="panel np" id="np">
+            <div class="np-bg" id="npBg"></div>
+            <div class="np-main">
+              <div class="cover" id="cover"></div>
+              <div class="np-meta">
+                <span class="tag" id="mediaApp"></span>
+                <div class="np-title" id="mediaTitle">Aucune lecture</div>
+                <div class="np-artist" id="mediaArtist"></div>
+              </div>
+            </div>
+            <div class="seek" id="seek"><span id="posT">0:00</span><div class="seek-bar" id="seekBar"><i id="seekFill"></i><b id="seekKnob"></b></div><span id="durT">0:00</span></div>
+            <div class="np-ctl">
+              <button class="nb" id="mShuffle" type="button" aria-label="Aléatoire"></button>
+              <button class="nb" id="mPrev" type="button" aria-label="Piste précédente"></button>
+              <button class="nb big" id="mPlay" type="button" aria-label="Lecture / pause"></button>
+              <button class="nb" id="mNext" type="button" aria-label="Piste suivante"></button>
+              <button class="nb" id="mRepeat" type="button" aria-label="Répétition"></button>
+            </div>
+            <div class="np-sources" id="mediaSources"></div>
           </div>
-          <div class="media-ctl">
-            <button class="round" id="mPrev" type="button" aria-label="Piste précédente"></button>
-            <button class="round big" id="mPlay" type="button" aria-label="Lecture / pause"></button>
-            <button class="round" id="mNext" type="button" aria-label="Piste suivante"></button>
+
+          <div class="panel out-card">
+            <div class="p-head"><h2>Volume général</h2><span class="tag" id="limitTag" hidden></span></div>
+            <div class="fader-row"><button class="fr-ic btn-mute" id="outMute" type="button" aria-label="Couper le son du PC"></button><div class="fader" id="faderOut"></div></div>
+            <button class="dev-line" id="outName" type="button"></button>
           </div>
-          <div class="media-sources" id="mediaSources"></div>
-        </div>
 
-        <div class="card">
-          <div class="card-head"><h2>Scènes</h2><button class="link-btn" id="scenesEdit" type="button">Modifier</button></div>
-          <div class="scene-grid" id="scenes"></div>
-        </div>
-      </section>
+          <div class="panel quick-card">
+            <div class="p-head"><h2>Mixage rapide</h2><button class="link-btn" data-goto="mixer" type="button">Mixeur</button></div>
+            <div class="qmix" id="qmix"></div>
+          </div>
 
-      <section class="col col-mixer" data-tab="mixer">
-        <div class="card mixer">
-          <div class="card-head"><h2>Applications</h2><span class="count" id="appCount"></span></div>
-          <div class="apps" id="apps"></div>
-          <div class="apps-empty" id="appsEmpty" hidden>Aucune application ne joue de son.</div>
-          <button class="hidden-toggle" id="hiddenToggle" type="button" hidden></button>
-          <div class="apps apps-hidden" id="appsHidden" hidden></div>
-        </div>
-      </section>
+          <div class="panel scenes-card">
+            <div class="p-head"><h2>Scènes</h2><div class="p-act"><button class="chip-btn" id="undoBtn" type="button" hidden></button><button class="link-btn" id="scenesEdit" type="button">Modifier</button></div></div>
+            <div class="scene-grid" id="scenes"></div>
+          </div>
 
-      <section class="col col-keys" data-tab="keys">
-        <div class="card">
-          <div class="card-head"><h2>Raccourcis</h2><button class="link-btn" id="keysEdit" type="button">Modifier</button></div>
-          <div class="key-grid" id="shortcuts"></div>
-        </div>
-      </section>
-    </main>
+          <div class="panel clock-card">
+            <div class="p-head"><h2>Chrono du live</h2><span class="tag" id="lastLive"></span></div>
+            <div class="clock" id="clock"><span id="clockT">00:00:00</span></div>
+            <div class="clock-row">
+              <button class="btn sm" id="liveBtn" type="button"></button>
+            </div>
+            <div class="timer" id="timer">
+              <div class="timer-head"><span>Minuteur</span><b id="timerT"></b></div>
+              <div class="timer-bar"><i id="timerFill"></i></div>
+              <div class="timer-chips" id="timerChips"></div>
+            </div>
+          </div>
 
-    <main id="connect" class="connect" hidden></main>
+          <div class="panel pins-card">
+            <div class="p-head"><h2>Favoris</h2><button class="link-btn" data-goto="deck" type="button">Deck</button></div>
+            <div class="pad-grid compact" id="pins"></div>
+          </div>
+        </section>
 
-    <nav class="tabs" id="tabs" hidden>
-      <button type="button" data-go="live" class="on"><span data-ic="live"></span>Live</button>
-      <button type="button" data-go="mixer"><span data-ic="sliders"></span>Mixeur</button>
-      <button type="button" data-go="keys"><span data-ic="keyboard"></span>Raccourcis</button>
-      <button type="button" data-go="settings"><span data-ic="gear"></span>Réglages</button>
+        <!-- ───── Mixeur ───── -->
+        <section class="page page-mixer" data-page="mixer">
+          <div class="mx-bar">
+            <div class="seg" id="mxFilter">
+              <button type="button" data-f="all" class="on">Tout</button>
+              <button type="button" data-f="active">En lecture</button>
+              <button type="button" data-f="music">Musique</button>
+            </div>
+            <div class="mx-tools">
+              <span class="tag duck-tag" id="duckTag" hidden></span>
+              <button class="chip-btn" id="soloOff" type="button" hidden></button>
+              <button class="chip-btn" id="hiddenToggle" type="button" hidden></button>
+            </div>
+          </div>
+          <div class="desk" id="desk">
+            <div class="desk-fixed" id="deskFixed"></div>
+            <div class="desk-apps" id="apps"></div>
+          </div>
+          <div class="apps-empty" id="appsEmpty" hidden>Aucune application ne joue de son</div>
+        </section>
+
+        <!-- ───── Deck ───── -->
+        <section class="page page-deck" data-page="deck">
+          <div class="deck-bar">
+            <div class="seg" id="deckSeg">
+              <button type="button" data-d="sounds" class="on">Sons</button>
+              <button type="button" data-d="macros">Actions</button>
+            </div>
+            <div class="deck-tools">
+              <button class="chip-btn" id="deckEdit" type="button">Modifier</button>
+              <button class="chip-btn accent" id="deckAdd" type="button"></button>
+            </div>
+          </div>
+          <div class="deck-sounds" id="deckSounds">
+            <div class="panel sb-bar">
+              <div class="sb-vol"><span class="fr-ic" id="sbIc"></span><div class="fader" id="faderSb"></div></div>
+              <button class="btn sm danger-soft" id="stopAll" type="button"></button>
+            </div>
+            <div class="pad-grid" id="pads"></div>
+            <div class="panel tts">
+              <span class="tts-ic" id="ttsIc"></span>
+              <input class="tts-in" id="ttsIn" maxlength="300" placeholder="Faire parler le PC…" autocomplete="off">
+              <button class="tts-go" id="ttsGo" type="button" aria-label="Dire"></button>
+            </div>
+          </div>
+          <div class="deck-macros" id="deckMacros" hidden>
+            <div class="pad-grid" id="macros"></div>
+          </div>
+        </section>
+
+        <!-- ───── Réglages ───── -->
+        <section class="page page-settings" data-page="settings">
+          <div class="set-grid" id="settings"></div>
+        </section>
+      </main>
+
+      <main id="connect" class="connect" hidden></main>
+    </div>
+
+    <nav class="dock" id="dock" hidden>
+      <button type="button" data-go="live"><span data-ic="home"></span><b>Direct</b></button>
+      <button type="button" data-go="mixer"><span data-ic="sliders"></span><b>Mixeur</b></button>
+      <button type="button" data-go="deck"><span data-ic="deck"></span><b>Deck</b></button>
+      <button type="button" data-go="settings"><span data-ic="gear"></span><b>Réglages</b></button>
     </nav>
 
     <div class="offline" id="offline" hidden><span class="spinner"></span><span id="offlineText">Reconnexion au PC…</span></div>
