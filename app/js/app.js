@@ -1805,7 +1805,7 @@
       if (!t.found) body = '<p class="note">TikTok LIVE Studio n’a pas été trouvé sur ce PC. Installe-le et ouvre-le une fois, puis appuie sur « Relire LIVE Studio ».</p>';
       else {
         const ready = TT_ACTS.filter(([a]) => a !== 'scene' && t.acts[a]).length + (t.scenes || []).filter(x => x.combo).length;
-        body = `<p class="note">Onda déclenche LIVE Studio avec ses <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé. Pour une scène : clic droit sur la scène › Définir un raccourci.</p>`
+        body = `<p class="note">Onda déclenche LIVE Studio avec ses <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé (LIVE Studio accepte Ctrl + 1 ou 2 touches, par exemple Ctrl + Alt + L). Pour une scène : clic droit sur la scène › Définir un raccourci.</p>`
           + (t.global ? '' : '<p class="note warn">Active « Activer les raccourcis clavier globaux » dans LIVE Studio › Paramètres › Raccourcis, sinon ils ne marchent que quand LIVE Studio est au premier plan.</p>')
           + `<div class="tt-list"><div class="tt-h">Scènes</div>${(t.scenes || []).map(sc => row(sc.name, sc.combo, sc.suggest, sc.orientation === 'horizontal' && !/\(horizontal\)$/.test(sc.name) ? 'horizontal' : '')).join('') || '<p class="note">Aucune scène.</p>'}
             <div class="tt-h">Fonctions</div>${TT_ACTS.filter(([a]) => a !== 'scene').map(([a, l]) => row(l, t.acts[a], (t.suggest || {})[a])).join('')}</div>`;

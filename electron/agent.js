@@ -264,7 +264,7 @@ class Agent extends EventEmitter {
       const sug = s.a === 'scene' ? ((v.scenes.find(x => x.name === (this.tiktok.findScene(s) || {}).key) || {}).suggest) : v.suggest[s.a];
       const text = !this.tiktok.data.found ? 'TikTok LIVE Studio introuvable sur ce PC'
         : s.a === 'scene' && !this.tiktok.findScene(s) ? 'Scène LIVE Studio introuvable'
-        : 'Donne un raccourci à « ' + this.tiktok.label(s) + ' » dans LIVE Studio' + (sug ? ' (ex. ' + sug.replace(/\+/g, ' + ') + ')' : '');
+        : 'Donne un raccourci à « ' + this.tiktok.label(s) + ' » dans LIVE Studio' + (sug ? ' (ex. ' + sug.split('+').map(k => k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)).join(' + ') + ')' : '');
       this.broadcast({ t: 'toast', kind: 'error', text });
       return;
     }

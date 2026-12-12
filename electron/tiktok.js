@@ -29,9 +29,11 @@ const TIKTOK_ACTS = [
   ['alert', 'Close Alert', 'Supprimer la source d’alerte', 'x', null],
 ];
 const SCENE_PREFIX = 'Switch to Scene:';
-// Raccourcis proposés quand LIVE Studio n'en a pas (aucun conflit avec ses réglages par défaut)
-const SUGGEST = { gallery: 'ctrl+g', start: 'ctrl+alt+shift+l', stop: 'ctrl+alt+shift+k', camera: 'ctrl+alt+shift+c', mic: 'ctrl+alt+shift+m', speaker: 'ctrl+alt+shift+o', record: 'ctrl+alt+shift+r', treasure: 'ctrl+alt+shift+b', wishes: 'ctrl+alt+shift+w', alert: 'ctrl+alt+shift+x', chatZoom: 'ctrl+alt+shift+z', chatInput: 'ctrl+alt+shift+i', activity: 'ctrl+alt+shift+a' };
-const sceneSuggest = i => 'ctrl+alt+shift+' + (i < 9 ? String(i + 1) : 'f' + (i - 8));
+// Raccourcis proposés quand LIVE Studio n'en a pas. LIVE Studio exige Ctrl + 1 ou 2 autres touches (3 au total).
+// Ctrl + Alt + lettre, sans E ni la rangée des chiffres (AltGr sur clavier AZERTY : €, ~, #…),
+// et sans les lettres déjà prises par LIVE Studio (Q, T, O, G, C) ; pavé numérique pour les scènes.
+const SUGGEST = { gallery: 'ctrl+g', start: 'ctrl+alt+l', stop: 'ctrl+alt+k', camera: 'ctrl+alt+v', mic: 'ctrl+alt+m', speaker: 'ctrl+alt+s', record: 'ctrl+alt+r', treasure: 'ctrl+alt+b', wishes: 'ctrl+alt+w', alert: 'ctrl+alt+x', chatZoom: 'ctrl+alt+z', chatInput: 'ctrl+alt+i', activity: 'ctrl+alt+a' };
+const sceneSuggest = i => (i < 9 ? 'ctrl+alt+num' + (i + 1) : i < 21 ? 'ctrl+alt+f' + (i - 8) : null);
 
 function toCombo(keycode) {
   if (!Array.isArray(keycode) || !keycode.length) return null;
