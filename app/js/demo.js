@@ -114,11 +114,12 @@
       { id: 'a3', name: 'Objectif cadeaux', on: true, trig: { t: 'counter', id: 'gifts', at: 50, repeat: false }, steps: [{ t: 'sound', id: 'b-applause' }, { t: 'overlay', text: 'Objectif atteint, merci ! 🎉', ms: 10000 }] },
     ];
     let banner = null, bannerT = null;
-    const tiktok = { found: true, global: true,
+    const tiktok = { found: true, global: true, link: true, live: 0, cur: 'Écran + caméra',
+      direct: ['start', 'stop', 'pause', 'scene', 'camera', 'pollQuick', 'pollGift', 'pollText', 'highlight', 'gallery', 'wave', 'mic', 'speaker', 'record', 'treasure', 'guess', 'wishes', 'goal', 'cohost', 'multiguest', 'goodybag'],
       acts: { start: 'ctrl+alt+l', stop: 'ctrl+alt+k', highlight: 'ctrl+h', wave: 'alt+h', pollQuick: 'ctrl+alt+q', pollText: 'ctrl+alt+t', chat: 'ctrl+alt+o', chatZoom: null, chatInput: null, activity: null, camera: 'ctrl+alt+v', mic: null, speaker: null, record: null, gallery: 'ctrl+g', treasure: null, guess: 'ctrl+alt+g', guessQuick: 'ctrl+alt+c', wishes: null, alert: null },
       suggest: { gallery: 'ctrl+g', start: 'ctrl+alt+l', stop: 'ctrl+alt+k', camera: 'ctrl+alt+v', mic: 'ctrl+alt+m', speaker: 'ctrl+alt+s', record: 'ctrl+alt+r', treasure: 'ctrl+alt+b', wishes: 'ctrl+alt+w', alert: 'ctrl+alt+x', chatZoom: 'ctrl+alt+z', chatInput: 'ctrl+alt+i', activity: 'ctrl+alt+a' },
       scenes: [{ name: 'Écran + caméra', orientation: 'vertical', combo: 'ctrl+alt+num1', suggest: 'ctrl+alt+num1' }, { name: 'Jeu', orientation: 'vertical', combo: 'ctrl+alt+num2', suggest: 'ctrl+alt+num2' }, { name: 'Discussion', orientation: 'vertical', combo: null, suggest: 'ctrl+alt+num3' }] };
-    const TTL = { start: 'Démarrer le LIVE', stop: 'Arrêter le LIVE', highlight: 'Temps fort', wave: 'Saluer', pollQuick: 'Sondage rapide', pollText: 'Sondage texte', chat: 'Chat', camera: 'Caméra', record: 'Enregistrement', gallery: 'Galerie', treasure: 'Coffre au trésor', guess: 'Jeu de devinettes', guessQuick: 'Devinette', wishes: 'Vœux', alert: 'Alerte', mic: 'Micro LIVE Studio', speaker: 'Sortie LIVE Studio', chatZoom: 'Zoom du chat', chatInput: 'Commentaire', activity: 'Activité' };
+    const TTL = { start: 'Démarrer le LIVE', stop: 'Arrêter le LIVE', highlight: 'Temps fort', wave: 'Saluer', pollQuick: 'Sondage rapide', pollText: 'Sondage texte', chat: 'Chat', camera: 'Caméra', record: 'Enregistrement', gallery: 'Galerie', treasure: 'Coffre au trésor', guess: 'Jeu de devinettes', guessQuick: 'Devinette', wishes: 'Vœux', alert: 'Alerte', mic: 'Micro LIVE Studio', speaker: 'Sortie LIVE Studio', chatZoom: 'Zoom du chat', chatInput: 'Commentaire', activity: 'Activité', pause: 'Pause', pollGift: 'Vote avec cadeau', goal: 'Objectif', cohost: 'Co-animation', multiguest: 'Multi-invités', goodybag: 'Sac de cadeaux' };
     const obs = { on: false, host: '127.0.0.1', port: 4455, hasPass: true, status: 'off', error: '', scene: 'Caméra', scenes: ['Caméra', 'Jeu', 'Discussion', 'Pause'], streaming: false, recording: false, recPaused: false, replay: true, vcam: false, inputs: ['Micro', 'Son du bureau', 'Discord'], muted: [] };
     const playing = new Map();
     const fades = [];
@@ -223,7 +224,11 @@
         case 'system': emit({ t: 'toast', kind: 'ok', text: 'Windows : ' + s.a }); break;
         case 'tiktok': {
           const sc = s.a === 'scene' ? (tiktok.scenes.find(x => x.name === s.scene) || tiktok.scenes[s.i]) : null;
-          const combo = s.a === 'scene' ? sc && sc.combo : tiktok.acts[s.a];
+          if (s.a === 'start') { if (tiktok.live === 2) { emit({ t: 'toast', kind: 'ok', text: 'Le LIVE est déjà en cours' }); break; } tiktok.live = 2; snapshot(); }
+          else if (s.a === 'stop') { if (!tiktok.live) { emit({ t: 'toast', kind: 'ok', text: 'Aucun LIVE en cours' }); break; } tiktok.live = 0; snapshot(); }
+          else if (s.a === 'pause' && tiktok.live) { tiktok.live = tiktok.live === 2 ? 1 : 2; snapshot(); }
+          else if (s.a === 'scene' && sc) { tiktok.cur = sc.name; snapshot(); }
+          const combo = tiktok.direct.includes(s.a) || (s.a === 'scene' ? sc && sc.combo : tiktok.acts[s.a]);
           const label = s.a === 'scene' ? 'Scène « ' + (sc ? sc.name : '?') + ' »' : TTL[s.a];
           emit(combo ? { t: 'toast', kind: 'ok', text: 'LIVE Studio : ' + label } : { t: 'toast', kind: 'error', text: 'Donne un raccourci à « ' + label + ' » dans LIVE Studio' });
           break;

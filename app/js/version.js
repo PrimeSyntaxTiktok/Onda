@@ -1,1 +1,1 @@
-window.ONDA_VERSION = '1.2.3';
+window.ONDA_VERSION = '1.2.4';

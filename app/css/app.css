@@ -827,3 +827,4 @@ button.tt-row:hover { background: var(--raise); }
 .tt-own { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--a1); background: rgba(var(--a-rgb), .12); padding: 3px 7px; border-radius: 6px; flex: none; }
 .tt-big { margin: 6px 0 4px; padding: 16px; border-radius: 16px; text-align: center; font-size: 24px; font-weight: 850; letter-spacing: -.01em; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); color: var(--a1); }
 .btn[disabled] { opacity: .45; pointer-events: none; }
+.tt-own.tt-dir { color: var(--ok, #3ddc97); background: rgba(61, 220, 151, .12); }

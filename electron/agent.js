@@ -12,6 +12,7 @@ const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { Obs, OBS_ACTS } = require('./obs');
 const { TikTok, TIKTOK_ACTS } = require('./tiktok');
+const { LiveStudioLink, DIRECT, DIRECT_ONLY } = require('./ttls');
 
 const DEFAULT_PORT = 47800;
 const MUSIC_APPS = ['spotify.exe', 'deezer.exe', 'applemusic.exe', 'tidal.exe', 'itunes.exe', 'amazon music.exe', 'vlc.exe', 'foobar2000.exe', 'musicbee.exe', 'aimp.exe', 'youtube music.exe', 'youtube music desktop app.exe', 'qobuz.exe', 'winamp.exe'];
@@ -162,6 +163,8 @@ class Agent extends EventEmitter {
     this.host = opts.host || {};
     this.started = Date.now();
     this.tiktok = new TikTok();
+    this.ttls = new LiveStudioLink(opts.ttls);
+    this.ttls.on('change', () => { clearTimeout(this.ttlsPush); this.ttlsPush = setTimeout(() => this.push(), 250); });
     this.obs = new Obs();
     this.obs.on('change', () => this.push());
     this.obs.on('scene', name => this.fire('obsScene', { name }));
@@ -256,7 +259,25 @@ class Agent extends EventEmitter {
 
   /* ───────── TikTok LIVE Studio ───────── */
 
+  // TikTok LIVE Studio : liaison directe d'abord (marche même quand LIVE Studio est au premier plan), clavier en secours
   tiktokStep(s) {
+    if (this.ttls.ready && DIRECT.has(s.a)) {
+      const sc = s.a === 'scene' ? this.tiktok.findScene(s) : null;
+      const arg = sc ? Object.assign({}, s, { scene: sc.key }) : s;
+      this.ttls.run(s.a, arg).then(r => {
+        if (!r.done) { this.tiktokKeys(s); return; }
+        if (r.text) this.broadcast({ t: 'toast', kind: r.kind === 'error' ? 'error' : 'ok', text: r.text });
+      }).catch(() => this.tiktokKeys(s));
+      return;
+    }
+    if (DIRECT_ONLY.has(s.a)) {
+      this.broadcast({ t: 'toast', kind: 'error', text: 'Ouvre TikTok LIVE Studio : « ' + this.tiktok.label(s) + ' » passe par sa liaison directe' });
+      return;
+    }
+    this.tiktokKeys(s);
+  }
+
+  tiktokKeys(s) {
     if (this.tiktok.refresh(true)) this.push();
     const combo = this.tiktok.comboFor(s, this.cfg.tiktok.keys);
     if (!combo) {
@@ -278,6 +299,7 @@ class Agent extends EventEmitter {
     clearInterval(this.autoTick);
     this.autoTick = setInterval(() => this.tickAutos(), 10000);
     this.tiktok.refresh(true);
+    this.ttls.start();
     clearInterval(this.ttTick);
     this.ttTick = setInterval(() => { if (this.tiktok.refresh()) this.push(); }, 5000);
     if (!this.engineLaunched) { this.engineLaunched = true; this.startEngine(); this.emitHotkeys(); }
@@ -299,6 +321,7 @@ class Agent extends EventEmitter {
   stop() {
     this.obs.stop();
     clearInterval(this.autoTick);
+    this.ttls.stop();
     clearInterval(this.ttTick);
     this.stopping = true;
     for (const c of this.clients) { try { c.ws.close(); } catch (e) { /* déjà fermé */ } }
@@ -478,7 +501,7 @@ class Agent extends EventEmitter {
       autos: c.autos,
       banner: this.banner,
       obs: Object.assign({}, this.obs.state, { on: c.obs.on, host: c.obs.host, port: c.obs.port, hasPass: !!c.obs.pass }),
-      tiktok: this.tiktok.view(c.tiktok.keys),
+      tiktok: Object.assign(this.tiktok.view(c.tiktok.keys), { link: this.ttls.ready, live: this.ttls.live, cur: this.ttls.scene, direct: [...DIRECT] }),
       hotkeys: c.hotkeys,
       hotkeyErrors: this.hotkeyErrors,
       panic: !!this.panic,

@@ -921,7 +921,10 @@
   const TT_ACTS = [['start', 'Démarrer le LIVE', 'live'], ['stop', 'Arrêter le LIVE', 'flag'], ['scene', 'Passer à une scène', 'layers'], ['highlight', 'Mettre en avant un temps fort', 'star'], ['wave', 'Saluer tes spectateurs', 'wave'],
     ['pollQuick', 'Sondage rapide', 'chat'], ['pollText', 'Sondage texte', 'chat'], ['chat', 'Détacher / replacer le chat', 'bubble'], ['chatZoom', 'Zoom rapide du chat', 'search'], ['chatInput', 'Saisie de commentaire', 'type'], ['activity', 'Section Activité', 'bell'],
     ['camera', 'Activer / désactiver la caméra', 'cam'], ['mic', 'Micro de LIVE Studio', 'micOff'], ['speaker', 'Son de sortie de LIVE Studio', 'speakerOff'], ['record', 'Enregistrement local', 'rec'], ['gallery', 'Galerie d’enregistrements', 'film'],
-    ['treasure', 'Créer un coffre au trésor', 'gift'], ['guess', 'Jeu de devinettes', 'dice'], ['guessQuick', 'Lancer la devinette suggérée', 'dice'], ['wishes', 'Vœux des spectateurs', 'sparkle'], ['alert', 'Supprimer la source d’alerte', 'x']];
+    ['treasure', 'Créer un coffre au trésor', 'gift'], ['guess', 'Jeu de devinettes', 'dice'], ['guessQuick', 'Lancer la devinette suggérée', 'dice'], ['wishes', 'Vœux des spectateurs', 'sparkle'], ['alert', 'Supprimer la source d’alerte', 'x'],
+    ['pause', 'Mettre le LIVE en pause / reprendre', 'pause'], ['pollGift', 'Vote avec cadeau', 'gift'], ['goal', 'Objectif du LIVE', 'flag'], ['cohost', 'Co-animation', 'user'], ['multiguest', 'Multi-invités', 'user'], ['goodybag', 'Sac de cadeaux', 'gift']];
+  const TT_ONLY_DIRECT = ['pause', 'pollGift', 'goal', 'cohost', 'multiguest', 'goodybag'];
+  const ttDirect = a => !!(S.tiktok && S.tiktok.link && (S.tiktok.direct || []).includes(a));
   const ttAct = a => TT_ACTS.find(x => x[0] === a) || TT_ACTS[3];
   const prettyCombo = c => String(c || '').split('+').map(k => k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)).join(' + ');
   function ttScene(s) {
@@ -999,7 +1002,9 @@
           if (!s.scene && l[0][0]) s.scene = cur || l[0][0];
         }
         const c = ttCombo(s), sug = ttSuggest(s);
-        if (!t.found) h += '<p class="note warn">LIVE Studio n’est pas installé sur ce PC.</p>';
+        if (ttDirect(s.a)) h += `<p class="note ok">Envoyé directement à LIVE Studio${c ? ` (secours clavier : <b>${esc(prettyCombo(c))}</b>)` : ''}.</p>`;
+        else if (TT_ONLY_DIRECT.includes(s.a)) h += '<p class="note warn">Marche quand TikTok LIVE Studio est ouvert (liaison directe).</p>';
+        else if (!t.found) h += '<p class="note warn">LIVE Studio n’est pas installé sur ce PC.</p>';
         else if (c) h += `<p class="note ok">Raccourci envoyé : <b>${esc(prettyCombo(c))}</b> <button type="button" class="link-btn" data-ttedit>Modifier</button></p>`;
         else h += `<p class="note warn">Pas encore de raccourci dans LIVE Studio${sug ? ` : mets <b>${esc(prettyCombo(sug))}</b>` : ''}${s.a === 'scene' ? ' (clic droit sur la scène › Définir un raccourci)' : ' (Paramètres › Raccourcis)'}. <button type="button" class="link-btn" data-ttedit>Choisir</button></p>`;
         return h;
@@ -1325,9 +1330,16 @@
     if (b === 'auto') {
       const first = (k.steps || []).find(s => s.t !== 'wait');
       if (first && first.t === 'tiktok') {
-        if (!S.tiktok.found) return { dim: true, sub: 'LIVE Studio absent' };
-        if (!ttCombo(first)) return { dim: true, sub: 'Raccourci à régler' };
-        if (first.a === 'scene') { const sc = ttScene(first); return { sub: sc ? sc.name : '' }; }
+        const t = S.tiktok, direct = ttDirect(first.a);
+        if (first.a === 'start' || first.a === 'stop' || first.a === 'pause') {
+          if (t.link) return t.live === 2 ? { on: true, alert: first.a !== 'start', sub: 'En direct' } : t.live === 1 ? { on: true, sub: 'En pause' } : { sub: 'Hors LIVE' };
+        }
+        if (!direct) {
+          if (TT_ONLY_DIRECT.includes(first.a)) return { dim: true, sub: 'LIVE Studio fermé' };
+          if (!t.found) return { dim: true, sub: 'LIVE Studio absent' };
+          if (!ttCombo(first)) return { dim: true, sub: 'Raccourci à régler' };
+        }
+        if (first.a === 'scene') { const sc = ttScene(first); const n = sc ? sc.name : first.scene || ''; return { on: !!(t.link && n && n.replace(/ \(horizontal\)$/, '') === t.cur), sub: n }; }
         return {};
       }
       b = autoBind(first); if (!b) return {};
@@ -1876,15 +1888,16 @@
     let html = '';
     {
       const t = S.tiktok || {};
-      const row = (id, label, combo, sug, extra, own) => `<button type="button" class="tt-row" data-tt="${esc(id)}" data-ttl="${esc(label)}"><span>${esc(label)}${extra ? `<small>${esc(extra)}</small>` : ''}</span>${own ? '<em class="tt-own">perso</em>' : ''}${combo ? `<code class="ok">${esc(prettyCombo(combo))}</code>` : `<code class="todo">${sug ? 'À régler : ' + esc(prettyCombo(sug)) : 'À régler'}</code>`}${Icon('edit')}</button>`;
+      const row = (id, label, combo, sug, extra, own, dir = t.link && (id.startsWith('scene:') || (t.direct || []).includes(id))) => `<button type="button" class="tt-row" data-tt="${esc(id)}" data-ttl="${esc(label)}"><span>${esc(label)}${extra ? `<small>${esc(extra)}</small>` : ''}</span>${own ? '<em class="tt-own">perso</em>' : ''}${dir ? '<em class="tt-own tt-dir">direct</em>' : ''}${combo ? `<code class="ok">${esc(prettyCombo(combo))}</code>` : dir ? '' : `<code class="todo">${sug ? 'À régler : ' + esc(prettyCombo(sug)) : 'À régler'}</code>`}${Icon('edit')}</button>`;
       let body;
       if (!t.found) body = '<p class="note">TikTok LIVE Studio n’a pas été trouvé sur ce PC. Installe-le et ouvre-le une fois, puis appuie sur « Relire LIVE Studio ».</p>';
       else {
         const ready = TT_ACTS.filter(([a]) => a !== 'scene' && t.acts[a]).length + (t.scenes || []).filter(x => x.combo).length;
-        body = `<p class="note">Onda déclenche LIVE Studio avec ses <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé (LIVE Studio accepte Ctrl + 1 ou 2 touches, par exemple Ctrl + Alt + L). Pour une scène : clic droit sur la scène › Définir un raccourci. Touche une ligne pour choisir toi-même le raccourci qu’Onda envoie.</p>`
+        body = (t.link ? `<p class="note ok"><b>Liaison directe active</b> : ${(t.direct || []).length} fonctions sont envoyées directement à LIVE Studio (démarrer / arrêter le LIVE, scènes, caméra, micro, sondages, temps fort…), même depuis le téléphone et quand LIVE Studio est au premier plan. ${t.live === 2 ? 'LIVE en cours.' : t.live === 1 ? 'LIVE en pause.' : 'Pas de LIVE en cours.'}${t.cur ? ' Scène : ' + esc(t.cur) + '.' : ''}</p>` : '<p class="note warn">Liaison directe inactive : ouvre TikTok LIVE Studio. En attendant, Onda passe par les raccourcis clavier, qui ne marchent pas quand LIVE Studio est la fenêtre au premier plan.</p>')
+          + `<p class="note">Les fonctions sans liaison directe (chat, alerte…) passent par les <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé (LIVE Studio accepte Ctrl + 1 ou 2 touches, par exemple Ctrl + Alt + L). Pour une scène : clic droit sur la scène › Définir un raccourci. Touche une ligne pour choisir toi-même le raccourci qu’Onda envoie.</p>`
           + (t.global ? '' : '<p class="note warn">Active « Activer les raccourcis clavier globaux » dans LIVE Studio › Paramètres › Raccourcis, sinon ils ne marchent que quand LIVE Studio est au premier plan.</p>')
           + `<div class="tt-list"><div class="tt-h">Scènes</div>${(t.scenes || []).map(sc => row('scene:' + sc.name, sc.name, sc.combo, sc.suggest, sc.orientation === 'horizontal' && !/\(horizontal\)$/.test(sc.name) ? 'horizontal' : '', sc.own)).join('') || '<p class="note">Aucune scène.</p>'}
-            <div class="tt-h">Fonctions</div>${TT_ACTS.filter(([a]) => a !== 'scene').map(([a, l]) => row(a, l, t.acts[a], (t.suggest || {})[a], '', (t.own || {})[a])).join('')}</div>`;
+            <div class="tt-h">Fonctions</div>${TT_ACTS.filter(([a]) => a !== 'scene' && !TT_ONLY_DIRECT.includes(a)).map(([a, l]) => row(a, l, t.acts[a], (t.suggest || {})[a], '', (t.own || {})[a])).join('')}</div>`;
       }
       html += panel('live', 'TikTok LIVE Studio', body + `<div class="btn-row" style="margin-top:12px"><button class="btn ghost sm" id="ttRefresh" type="button">${Icon('refresh')}Relire LIVE Studio</button></div>`);
     }

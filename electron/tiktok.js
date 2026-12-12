@@ -27,6 +27,13 @@ const TIKTOK_ACTS = [
   ['guessQuick', 'CREATE_QUICKLY_GUESSING', 'Lancer la devinette suggérée', 'dice', 'ctrl+alt+c'],
   ['wishes', 'TOGGLE_VIEWER_WISHES', 'Vœux des spectateurs', 'sparkle', null],
   ['alert', 'Close Alert', 'Supprimer la source d’alerte', 'x', null],
+  // Seulement par la liaison directe avec LIVE Studio (pas de raccourci clavier)
+  ['pause', null, 'Mettre le LIVE en pause / reprendre', 'pause', null],
+  ['pollGift', null, 'Vote avec cadeau', 'gift', null],
+  ['goal', null, 'Objectif du LIVE', 'flag', null],
+  ['cohost', null, 'Co-animation', 'users', null],
+  ['multiguest', null, 'Multi-invités', 'users', null],
+  ['goodybag', null, 'Sac de cadeaux', 'gift', null],
 ];
 const SCENE_PREFIX = 'Switch to Scene:';
 // Raccourcis proposés quand LIVE Studio n'en a pas. LIVE Studio exige Ctrl + 1 ou 2 autres touches (3 au total).
@@ -100,7 +107,7 @@ class TikTok {
     const def = TIKTOK_ACTS.find(x => x[0] === s.a);
     if (!def) return null;
     if (over[def[0]]) return over[def[0]];
-    if (this.data.hotkeys[def[1]]) return this.data.hotkeys[def[1]];
+    if (def[1] && this.data.hotkeys[def[1]]) return this.data.hotkeys[def[1]];
     return this.data.found ? null : def[4];
   }
 
