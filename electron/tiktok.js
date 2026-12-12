@@ -120,14 +120,17 @@ class TikTok {
   // Vue envoyée aux télécommandes
   view(over) {
     over = over || {};
-    const acts = {};
-    TIKTOK_ACTS.forEach(([id]) => { acts[id] = this.comboFor({ a: id }, over); });
+    const acts = {}, ls = {}, own = {};
+    TIKTOK_ACTS.forEach(([id]) => { acts[id] = this.comboFor({ a: id }, over); ls[id] = this.comboFor({ a: id }, {}); if (over[id]) own[id] = true; });
     return {
       found: this.data.found,
       global: this.data.global,
-      acts,
+      acts, ls, own,
       suggest: SUGGEST,
-      scenes: this.data.scenes.map((sc, n) => ({ name: sc.key, orientation: sc.orientation, combo: over['scene:' + sc.key] || this.data.hotkeys[SCENE_PREFIX + sc.i] || null, suggest: sceneSuggest(n) })),
+      scenes: this.data.scenes.map((sc, n) => {
+        const mine = over['scene:' + sc.key] || null, theirs = this.data.hotkeys[SCENE_PREFIX + sc.i] || null;
+        return { name: sc.key, orientation: sc.orientation, combo: mine || theirs, ls: theirs, own: !!mine, suggest: sceneSuggest(n) };
+      }),
     };
   }
 }

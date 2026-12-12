@@ -340,6 +340,17 @@
         case 'banner.hide': showBanner('', 0); break;
         case 'obs.set': ['on', 'host', 'port'].forEach(k => { if (m[k] != null) obs[k] = m[k]; }); if (m.pass) obs.hasPass = true; obs.status = obs.on ? 'ok' : 'off'; snapshot(); break;
         case 'tiktok.refresh': snapshot(); break;
+        case 'tiktok.key': {
+          tiktok.own = tiktok.own || {}; tiktok.ls = tiktok.ls || {};
+          if (String(m.id).startsWith('scene:')) {
+            const sc = tiktok.scenes.find(x => 'scene:' + x.name === m.id);
+            if (sc) { if (sc.ls === undefined) sc.ls = sc.combo; sc.combo = m.combo || sc.ls; sc.own = !!m.combo; }
+          } else {
+            if (!(m.id in tiktok.ls)) tiktok.ls[m.id] = tiktok.acts[m.id] || null;
+            tiktok.acts[m.id] = m.combo || tiktok.ls[m.id]; if (m.combo) tiktok.own[m.id] = true; else delete tiktok.own[m.id];
+          }
+          snapshot(); break;
+        }
         case 'obs.action': step(Object.assign({ t: 'obs' }, m.step)); break;
         case 'config.export': emit({ t: 'export', data: { app: 'onda', format: 1, version: window.ONDA_VERSION, exported: new Date().toISOString(), cfg: { deck, counters, autos, scenes, macros } } }); break;
         case 'config.import': { const c = m.data && m.data.cfg; if (c && c.deck) { deck = c.deck; sendDeck(); } if (c && c.counters) counters = c.counters; if (c && c.autos) autos = c.autos; snapshot(); emit({ t: 'toast', kind: 'ok', text: 'Configuration importée' }); break; }

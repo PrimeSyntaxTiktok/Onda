@@ -1000,8 +1000,8 @@
         }
         const c = ttCombo(s), sug = ttSuggest(s);
         if (!t.found) h += '<p class="note warn">LIVE Studio n’est pas installé sur ce PC.</p>';
-        else if (c) h += `<p class="note ok">Raccourci LIVE Studio : <b>${esc(prettyCombo(c))}</b></p>`;
-        else h += `<p class="note warn">Pas encore de raccourci dans LIVE Studio${sug ? ` : mets <b>${esc(prettyCombo(sug))}</b>` : ''}${s.a === 'scene' ? ' (clic droit sur la scène › Définir un raccourci)' : ' (Paramètres › Raccourcis)'}.</p>`;
+        else if (c) h += `<p class="note ok">Raccourci envoyé : <b>${esc(prettyCombo(c))}</b> <button type="button" class="link-btn" data-ttedit>Modifier</button></p>`;
+        else h += `<p class="note warn">Pas encore de raccourci dans LIVE Studio${sug ? ` : mets <b>${esc(prettyCombo(sug))}</b>` : ''}${s.a === 'scene' ? ' (clic droit sur la scène › Définir un raccourci)' : ' (Paramètres › Raccourcis)'}. <button type="button" class="link-btn" data-ttedit>Choisir</button></p>`;
         return h;
       }
       case 'keys': return inputHtml('combo', s.combo, 'ctrl+alt+1');
@@ -1074,6 +1074,8 @@
           if (j >= 0) list.splice(j, 1); else list.push(b.dataset.v);
           b.classList.toggle('on', j < 0);
         }));
+        const te = row.querySelector('[data-ttedit]');
+        if (te) te.addEventListener('click', () => { const sc = s.a === 'scene' ? ttScene(s) : null; if (s.a === 'scene' && !sc) return; openTtKey(s.a === 'scene' ? 'scene:' + sc.name : s.a, s.a === 'scene' ? sc.name : ttAct(s.a)[1], render); });
         const fv = row.querySelector('[data-vol]');
         if (fv) { const f = makeFader(fv, null, { onChange: v => { s.v = v; } }); f.v = s.v == null ? 0.3 : s.v; f.render(); }
         row.querySelector('[data-rm]').addEventListener('click', () => { arr.splice(i, 1); render(); });
@@ -1110,6 +1112,80 @@
     if (arr.some(s => s.t === 'obs' && (s.a === 'scene' || s.a === 'mute' || s.a === 'source') && !String(s.name || '').trim())) return 'Indique le nom dans OBS';
     arr.forEach(s => { if (s.t === 'keys') s.combo = s.combo.toLowerCase().replace(/\s/g, ''); });
     return null;
+  }
+
+  // Choisir le raccourci envoyé à LIVE Studio pour une fonction ou une scène
+  const TT_KEYS = 'ABCDFHIJKLMNPRSUVWXYZ'.split('').map(k => [k.toLowerCase(), k])
+    .concat([['e', 'E'], ['g', 'G'], ['o', 'O'], ['q', 'Q'], ['t', 'T']])
+    .concat(Array.from({ length: 10 }, (_, i) => ['num' + i, 'Num' + i]))
+    .concat(Array.from({ length: 12 }, (_, i) => ['f' + (i + 1), 'F' + (i + 1)]))
+    .concat(Array.from({ length: 10 }, (_, i) => [String(i), String(i)]))
+    .concat([['space', 'Espace'], ['up', '↑'], ['down', '↓'], ['left', '←'], ['right', '→'], ['home', 'Début'], ['end', 'Fin'], ['pageup', 'Page préc.'], ['pagedown', 'Page suiv.'], ['insert', 'Inser'], ['delete', 'Suppr']]);
+  function openTtKey(id, label, after) {
+    const t = S.tiktok || {};
+    const isScene = id.startsWith('scene:');
+    const sc = isScene ? (t.scenes || []).find(x => 'scene:' + x.name === id) : null;
+    const cur = isScene ? (sc && sc.combo) : (t.acts || {})[id];
+    const theirs = isScene ? (sc && sc.ls) : (t.ls || {})[id];
+    const own = isScene ? !!(sc && sc.own) : !!(t.own || {})[id];
+    const sug = isScene ? (sc && sc.suggest) : (t.suggest || {})[id];
+    const start = String(cur || sug || 'ctrl+alt+l').split('+');
+    const st = { ctrl: start.includes('ctrl'), alt: start.includes('alt'), shift: start.includes('shift'), key: start.filter(k => !['ctrl', 'alt', 'shift', 'win'].includes(k))[0] || 'l' };
+    const sh = openSheet(`${head('Raccourci')}
+      <p class="note" style="margin-top:0"><b>${esc(label)}</b><br>LIVE Studio : ${theirs ? esc(prettyCombo(theirs)) : 'aucun raccourci'}</p>
+      <div class="tt-big" id="ttPrev"></div>
+      <div class="field"><label>Touches</label><div class="chips" id="ttMods"><button type="button" class="chip" data-m="ctrl">Ctrl</button><button type="button" class="chip" data-m="alt">Alt</button><button type="button" class="chip" data-m="shift">Maj</button></div></div>
+      <div class="field"><label for="ttKey">Touche</label><select class="input" id="ttKey">${TT_KEYS.map(([v, l]) => `<option value="${v}"${v === st.key ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      ${Platform.desktop && S.local ? `<button class="btn ghost sm" id="ttCap" type="button">${Icon('keyboard')}Taper le raccourci au clavier</button>` : ''}
+      <p class="note" id="ttMsg"></p>
+      <p class="note">Mets exactement le même raccourci dans LIVE Studio (${isScene ? 'clic droit sur la scène › Définir un raccourci' : 'Paramètres › Raccourcis'}).</p>
+      <div class="btn-row">${own ? `<button class="btn ghost" id="ttReset" type="button" style="width:auto">${Icon('undo')}Celui de LIVE Studio</button>` : ''}<button class="btn primary" id="ttSave" type="button">Enregistrer</button></div>`, 'ttkey');
+    const combo = () => [st.ctrl && 'ctrl', st.alt && 'alt', st.shift && 'shift', st.key].filter(Boolean).join('+');
+    const check = () => {
+      const fkey = /^f\d+$/.test(st.key), n = [st.ctrl, st.alt, st.shift].filter(Boolean).length;
+      if (fkey && n === 0) return null;
+      if (!st.ctrl) return 'LIVE Studio exige la touche Ctrl (ou une touche F seule).';
+      if (n > 2) return 'LIVE Studio accepte Ctrl + 1 ou 2 touches au maximum.';
+      if (st.alt && st.ctrl && (st.key === 'e' || /^\d$/.test(st.key))) return 'Sur un clavier français, Ctrl + Alt + ' + st.key.toUpperCase() + ' écrit un caractère (AltGr) : choisis une autre touche.';
+      return null;
+    };
+    const used = () => {
+      const c = combo();
+      const acts = Object.entries(t.acts || {}).filter(([k, v]) => v === c && k !== id).map(([k]) => ttAct(k)[1]);
+      const scs = (t.scenes || []).filter(x => x.combo === c && 'scene:' + x.name !== id).map(x => 'scène « ' + x.name + ' »');
+      return acts.concat(scs)[0] || null;
+    };
+    const ui = () => {
+      sh.querySelectorAll('#ttMods .chip').forEach(b => b.classList.toggle('on', !!st[b.dataset.m]));
+      sh.querySelector('#ttKey').value = st.key;
+      sh.querySelector('#ttPrev').textContent = prettyCombo(combo());
+      const err = check(), u = used();
+      const m = sh.querySelector('#ttMsg');
+      m.className = 'note ' + (err || u ? 'warn' : 'ok');
+      m.textContent = err || (u ? 'Déjà utilisé pour ' + u + '.' : 'Accepté par LIVE Studio.');
+      sh.querySelector('#ttSave').disabled = !!err;
+    };
+    sh.querySelectorAll('#ttMods .chip').forEach(b => b.addEventListener('click', () => { st[b.dataset.m] = !st[b.dataset.m]; ui(); }));
+    sh.querySelector('#ttKey').addEventListener('change', e => { st.key = e.target.value; ui(); });
+    const cap = sh.querySelector('#ttCap');
+    if (cap) cap.addEventListener('click', () => captureAccel(cap, acc => {
+      const p = acc.toLowerCase().split('+');
+      st.ctrl = p.includes('ctrl'); st.alt = p.includes('alt'); st.shift = p.includes('shift');
+      const k = p.filter(x => !['ctrl', 'alt', 'shift', 'super'].includes(x))[0];
+      if (k && TT_KEYS.some(([v]) => v === k)) st.key = k;
+      cap.innerHTML = `${Icon('keyboard')}Taper le raccourci au clavier`;
+      ui();
+    }));
+    sh.querySelector('#ttSave').addEventListener('click', () => {
+      if (check()) return;
+      const c = combo();
+      send({ t: 'tiktok.key', id, combo: c === theirs ? '' : c });
+      closeSheet(); toast('Raccourci enregistré : ' + prettyCombo(c));
+      if (after) setTimeout(after, 300);
+    });
+    const rs = sh.querySelector('#ttReset');
+    if (rs) rs.addEventListener('click', () => { send({ t: 'tiktok.key', id, combo: '' }); closeSheet(); toast('Raccourci de LIVE Studio repris'); if (after) setTimeout(after, 300); });
+    ui();
   }
 
   // Petite feuille de saisie (Electron ne gère pas window.prompt)
@@ -1800,15 +1876,15 @@
     let html = '';
     {
       const t = S.tiktok || {};
-      const row = (label, combo, sug, extra) => `<div class="tt-row"><span>${esc(label)}${extra ? `<small>${esc(extra)}</small>` : ''}</span>${combo ? `<code class="ok">${esc(prettyCombo(combo))}</code>` : `<code class="todo">${sug ? 'À régler : ' + esc(prettyCombo(sug)) : 'À régler'}</code>`}</div>`;
+      const row = (id, label, combo, sug, extra, own) => `<button type="button" class="tt-row" data-tt="${esc(id)}" data-ttl="${esc(label)}"><span>${esc(label)}${extra ? `<small>${esc(extra)}</small>` : ''}</span>${own ? '<em class="tt-own">perso</em>' : ''}${combo ? `<code class="ok">${esc(prettyCombo(combo))}</code>` : `<code class="todo">${sug ? 'À régler : ' + esc(prettyCombo(sug)) : 'À régler'}</code>`}${Icon('edit')}</button>`;
       let body;
       if (!t.found) body = '<p class="note">TikTok LIVE Studio n’a pas été trouvé sur ce PC. Installe-le et ouvre-le une fois, puis appuie sur « Relire LIVE Studio ».</p>';
       else {
         const ready = TT_ACTS.filter(([a]) => a !== 'scene' && t.acts[a]).length + (t.scenes || []).filter(x => x.combo).length;
-        body = `<p class="note">Onda déclenche LIVE Studio avec ses <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé (LIVE Studio accepte Ctrl + 1 ou 2 touches, par exemple Ctrl + Alt + L). Pour une scène : clic droit sur la scène › Définir un raccourci.</p>`
+        body = `<p class="note">Onda déclenche LIVE Studio avec ses <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé (LIVE Studio accepte Ctrl + 1 ou 2 touches, par exemple Ctrl + Alt + L). Pour une scène : clic droit sur la scène › Définir un raccourci. Touche une ligne pour choisir toi-même le raccourci qu’Onda envoie.</p>`
           + (t.global ? '' : '<p class="note warn">Active « Activer les raccourcis clavier globaux » dans LIVE Studio › Paramètres › Raccourcis, sinon ils ne marchent que quand LIVE Studio est au premier plan.</p>')
-          + `<div class="tt-list"><div class="tt-h">Scènes</div>${(t.scenes || []).map(sc => row(sc.name, sc.combo, sc.suggest, sc.orientation === 'horizontal' && !/\(horizontal\)$/.test(sc.name) ? 'horizontal' : '')).join('') || '<p class="note">Aucune scène.</p>'}
-            <div class="tt-h">Fonctions</div>${TT_ACTS.filter(([a]) => a !== 'scene').map(([a, l]) => row(l, t.acts[a], (t.suggest || {})[a])).join('')}</div>`;
+          + `<div class="tt-list"><div class="tt-h">Scènes</div>${(t.scenes || []).map(sc => row('scene:' + sc.name, sc.name, sc.combo, sc.suggest, sc.orientation === 'horizontal' && !/\(horizontal\)$/.test(sc.name) ? 'horizontal' : '', sc.own)).join('') || '<p class="note">Aucune scène.</p>'}
+            <div class="tt-h">Fonctions</div>${TT_ACTS.filter(([a]) => a !== 'scene').map(([a, l]) => row(a, l, t.acts[a], (t.suggest || {})[a], '', (t.own || {})[a])).join('')}</div>`;
       }
       html += panel('live', 'TikTok LIVE Studio', body + `<div class="btn-row" style="margin-top:12px"><button class="btn ghost sm" id="ttRefresh" type="button">${Icon('refresh')}Relire LIVE Studio</button></div>`);
     }
@@ -1892,6 +1968,7 @@
       send(m); box.querySelector('#obsPass').value = ''; toast('Connexion à OBS…');
     });
     on('ttRefresh', () => { send({ t: 'tiktok.refresh' }); toast('LIVE Studio relu'); });
+    box.querySelectorAll('[data-tt]').forEach(b => b.addEventListener('click', () => openTtKey(b.dataset.tt, b.dataset.ttl)));
     on('cfgExport', () => send({ t: 'config.export' }));
     on('cfgImport', () => {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
