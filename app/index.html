@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#07070c">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Onda — télécommande audio pour tes lives : micro, volume du PC, musique et applis.">
+  <title>Onda</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app" class="booting">
+    <header class="top">
+      <div class="brand"><span class="logo" id="logo"></span><span class="word">Onda</span></div>
+      <button class="pc" id="pcChip" type="button" hidden><span class="dot"></span><span class="pc-name" id="pcName"></span></button>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnSettings" type="button" aria-label="Réglages" hidden></button>
+      </div>
+    </header>
+
+    <main id="console" class="console" hidden>
+      <section class="col col-live" data-tab="live">
+        <div class="card hero">
+          <button class="mic" id="micBtn" type="button" aria-pressed="false">
+            <span class="mic-glow"></span>
+            <span class="mic-ring"></span>
+            <span class="mic-core" id="micIcon"></span>
+          </button>
+          <div class="mic-label"><strong id="micState">Micro</strong><span id="micName"></span></div>
+          <div class="hero-faders">
+            <div class="strip strip-in">
+              <span class="strip-ic" id="inIc"></span>
+              <div class="fader" id="faderIn" data-target="in"></div>
+            </div>
+            <div class="strip strip-out">
+              <button class="strip-ic btn-mute" id="outMute" type="button" aria-label="Couper le son du PC"></button>
+              <div class="fader" id="faderOut" data-target="out"></div>
+            </div>
+            <div class="out-name" id="outName"></div>
+          </div>
+        </div>
+
+        <div class="card media" id="media">
+          <div class="cover" id="cover"></div>
+          <div class="media-meta">
+            <div class="media-title" id="mediaTitle">Aucune lecture</div>
+            <div class="media-artist" id="mediaArtist"></div>
+            <div class="media-app" id="mediaApp"></div>
+          </div>
+          <div class="media-ctl">
+            <button class="round" id="mPrev" type="button" aria-label="Piste précédente"></button>
+            <button class="round big" id="mPlay" type="button" aria-label="Lecture / pause"></button>
+            <button class="round" id="mNext" type="button" aria-label="Piste suivante"></button>
+          </div>
+          <div class="media-sources" id="mediaSources"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Scènes</h2><button class="link-btn" id="scenesEdit" type="button">Modifier</button></div>
+          <div class="scene-grid" id="scenes"></div>
+        </div>
+      </section>
+
+      <section class="col col-mixer" data-tab="mixer">
+        <div class="card mixer">
+          <div class="card-head"><h2>Applications</h2><span class="count" id="appCount"></span></div>
+          <div class="apps" id="apps"></div>
+          <div class="apps-empty" id="appsEmpty" hidden>Aucune application ne joue de son.</div>
+          <button class="hidden-toggle" id="hiddenToggle" type="button" hidden></button>
+          <div class="apps apps-hidden" id="appsHidden" hidden></div>
+        </div>
+      </section>
+
+      <section class="col col-keys" data-tab="keys">
+        <div class="card">
+          <div class="card-head"><h2>Raccourcis</h2><button class="link-btn" id="keysEdit" type="button">Modifier</button></div>
+          <div class="key-grid" id="shortcuts"></div>
+        </div>
+      </section>
+    </main>
+
+    <main id="connect" class="connect" hidden></main>
+
+    <nav class="tabs" id="tabs" hidden>
+      <button type="button" data-go="live" class="on"><span data-ic="live"></span>Live</button>
+      <button type="button" data-go="mixer"><span data-ic="sliders"></span>Mixeur</button>
+      <button type="button" data-go="keys"><span data-ic="keyboard"></span>Raccourcis</button>
+      <button type="button" data-go="settings"><span data-ic="gear"></span>Réglages</button>
+    </nav>
+
+    <div class="offline" id="offline" hidden><span class="spinner"></span><span id="offlineText">Reconnexion au PC…</span></div>
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></aside>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="js/version.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/platform.js"></script>
+  <script src="js/link.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

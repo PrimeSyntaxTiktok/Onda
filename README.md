@@ -1,0 +1,21 @@
+# Onda
+
+Télécommande audio pour les lives TikTok (TikTok LIVE Studio) : micro, volume du PC, musique et chaque application, depuis un téléphone Android, le PC ou un navigateur.
+
+- **Windows** : application Electron + moteur audio `engine/` (C#, Windows Core Audio : volume maître, micro, sessions par appli, sessions média, touches). L'agent (`electron/agent.js`) sert la télécommande web et une API WebSocket sur le port 47800 du réseau local, protégée par appairage (code à 6 chiffres / QR code).
+- **Android** : Capacitor 6 (`android/`), même interface que le web (`app/`).
+- **Navigateur** : la télécommande est servie par le PC lui-même (`http://<ip-du-pc>:47800`). La version GitHub Pages sert de page de présentation et de démo (`#demo`).
+
+## Développement
+```
+npm install --ignore-scripts      # puis copier node_modules/electron/dist depuis un autre projet si besoin
+npm run engine                     # compile engine/ (dotnet SDK 8+)
+npm start                          # application Windows
+npm run agent                      # agent seul (sans fenêtre), pour tester dans un navigateur
+```
+
+## Publier une version
+1. Écrire `release-notes/vX.Y.Z.md`.
+2. `python scripts/release.py X.Y.Z` : commit, tag et push. GitHub Actions compile l'installateur Windows et l'APK signé puis publie la release.
+
+La clé de signature Android est dans `signing/` (hors Git) : ne jamais la régénérer.

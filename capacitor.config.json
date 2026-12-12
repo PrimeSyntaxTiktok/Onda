@@ -1,0 +1,16 @@
+{
+  "appId": "com.primesyntax.onda",
+  "appName": "Onda",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "http"
+  },
+  "android": {
+    "backgroundColor": "#07070c",
+    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 500, "backgroundColor": "#07070c" }
+  }
+}

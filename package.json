@@ -1,0 +1,51 @@
+{
+  "name": "onda",
+  "productName": "Onda",
+  "version": "1.0.0",
+  "description": "Onda — télécommande audio pour les lives : volume du PC, micro, musique et applis, depuis le téléphone, le PC ou le navigateur.",
+  "author": "PrimeSyntaxTiktok",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "homepage": "https://github.com/PrimeSyntaxTiktok/Onda",
+  "repository": { "type": "git", "url": "https://github.com/PrimeSyntaxTiktok/Onda.git" },
+  "scripts": {
+    "version:sync": "node scripts/sync-version.js",
+    "engine": "dotnet build engine/OndaEngine.csproj -c Release -nologo -v q",
+    "start": "npm run version:sync && electron .",
+    "agent": "node electron/agent-cli.js",
+    "dist:app": "npm run version:sync && npm run engine && electron-builder --win dir --publish never",
+    "dist:win": "npm run dist:app && powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1",
+    "android:sync": "npm run version:sync && npx cap sync android",
+    "serve": "python -m http.server 5181 --directory app"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "@capacitor/android": "6.2.0",
+    "@capacitor/app": "6.0.2",
+    "@capacitor/cli": "6.2.0",
+    "@capacitor/core": "6.2.0",
+    "electron": "39.8.10",
+    "electron-builder": "26.18.0",
+    "jsqr": "1.4.0"
+  },
+  "build": {
+    "appId": "com.primesyntax.onda",
+    "productName": "Onda",
+    "executableName": "Onda",
+    "copyright": "© PrimeSyntax — Onda",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["electron/**/*", "app/**/*", "package.json", "!app/**/*.map"],
+    "extraResources": [{ "from": "engine/bin/Release/net48", "to": "engine", "filter": ["OndaEngine.exe", "OndaEngine.exe.config"] }],
+    "asar": true,
+    "electronLanguages": ["fr", "en-US"],
+    "win": {
+      "target": [{ "target": "dir", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    }
+  }
+}

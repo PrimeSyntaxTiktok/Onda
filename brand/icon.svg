@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="tile" cx="30%" cy="15%" r="100%"><stop offset="0" stop-color="#123441"/><stop offset=".5" stop-color="#0b1420"/><stop offset="1" stop-color="#07070c"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".4" stop-color="#7fe9ff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient>
+    <linearGradient id="w" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2de2c5"/><stop offset=".55" stop-color="#3fb2f0"/><stop offset="1" stop-color="#5b7cff"/></linearGradient>
+    <filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#tile)"/>
+  <rect x="9.5" y="9.5" width="493" height="493" rx="114.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(256 256) scale(.86) translate(-256 -256)"><path d="M76 256 C96 256 98 226 116 226 C136 226 136 326 156 326 C176 326 176 144 196 144 C216 144 216 394 236 394 C256 394 256 118 276 118 C296 118 296 368 316 368 C336 368 336 186 356 186 C376 186 376 286 396 286 C414 286 416 256 436 256" fill="none" stroke="url(#w)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round" opacity=".18" filter="url(#b)"/><path d="M76 256 C96 256 98 226 116 226 C136 226 136 326 156 326 C176 326 176 144 196 144 C216 144 216 394 236 394 C256 394 256 118 276 118 C296 118 296 368 316 368 C336 368 336 186 356 186 C376 186 376 286 396 286 C414 286 416 256 436 256" fill="none" stroke="url(#w)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

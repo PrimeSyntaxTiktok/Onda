@@ -1,0 +1,95 @@
+# Compile Onda pour Windows et Android puis publie une release GitHub.
+# Déclenché par un tag vX.Y.Z (python scripts/release.py X.Y.Z).
+# Les applications installées se mettent à jour à partir de cette release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: npm ci
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Onda-Setup-*.exe
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: SDK Android (préinstallé sur le runner)
+        run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+      - run: npm ci --ignore-scripts
+      - run: npm run android:sync
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Secret ANDROID_KEYSTORE_B64 manquant (python scripts/set-android-secrets.py)"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/onda.p12"
+          echo "ONDA_KEYSTORE=$RUNNER_TEMP/onda.p12" >> "$GITHUB_ENV"
+      - name: Compilation de l'APK
+        working-directory: android
+        env:
+          ONDA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ONDA_KEY_ALIAS: onda
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          VERSION=$(node -p "require('../package.json').version")
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/Onda-${VERSION}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Notes de version
+        id: notes
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -f "release-notes/v$VERSION.md" ]; then cp "release-notes/v$VERSION.md" notes.md; else echo "Onda $VERSION" > notes.md; fi
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.notes.outputs.version }}
+          name: Onda ${{ steps.notes.outputs.version }}
+          body_path: notes.md
+          make_latest: true
+          files: out/*

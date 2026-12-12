@@ -1,0 +1,246 @@
+<Window x:Class="OndaSetup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Onda" Width="916" Height="596"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource UiFont}" TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <Grid x:Name="Outer" Margin="18" Opacity="0">
+    <Grid.RenderTransform><TranslateTransform x:Name="OuterShift" Y="14"/></Grid.RenderTransform>
+
+    <!-- ombre -->
+    <Border CornerRadius="24" Background="#07070C">
+      <Border.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="6" Opacity="0.65" Color="#000000"/></Border.Effect>
+    </Border>
+
+    <Grid x:Name="Card" ClipToBounds="True">
+      <Grid.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+          <GradientStop Color="#0B1218" Offset="0"/>
+          <GradientStop Color="#07070C" Offset="1"/>
+        </LinearGradientBrush>
+      </Grid.Background>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="372"/>
+        <ColumnDefinition/>
+      </Grid.ColumnDefinitions>
+
+      <!-- ═════════ Panneau vitrine ═════════ -->
+      <Grid x:Name="Hero" ClipToBounds="True">
+        <Grid.Background>
+          <RadialGradientBrush Center="0.3,0.15" GradientOrigin="0.3,0.15" RadiusX="1.1" RadiusY="0.9">
+            <GradientStop Color="#123441" Offset="0"/>
+            <GradientStop Color="#0B1420" Offset="0.5"/>
+            <GradientStop Color="#07070C" Offset="1"/>
+          </RadialGradientBrush>
+        </Grid.Background>
+        <Canvas IsHitTestVisible="False">
+          <Ellipse Width="420" Height="420" Canvas.Left="-140" Canvas.Top="-150" Opacity="0.65">
+            <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#1FA99A" Offset="0"/><GradientStop Color="#001FA99A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+            <Ellipse.RenderTransform><TranslateTransform x:Name="Blob1"/></Ellipse.RenderTransform>
+          </Ellipse>
+          <Ellipse Width="380" Height="380" Canvas.Left="120" Canvas.Top="330" Opacity="0.45">
+            <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#2F6BFF" Offset="0"/><GradientStop Color="#002F6BFF" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+            <Ellipse.RenderTransform><TranslateTransform x:Name="Blob2"/></Ellipse.RenderTransform>
+          </Ellipse>
+          <Ellipse Width="230" Height="230" Canvas.Left="60" Canvas.Top="120" Opacity="0.5">
+            <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#2DE2C5" Offset="0"/><GradientStop Color="#002DE2C5" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+            <Ellipse.RenderTransform><ScaleTransform x:Name="Pulse" CenterX="115" CenterY="115"/></Ellipse.RenderTransform>
+          </Ellipse>
+        </Canvas>
+        <Canvas x:Name="Stars" IsHitTestVisible="False"/>
+        <!-- liseré lumineux -->
+        <Border HorizontalAlignment="Right" Width="1">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+              <GradientStop Color="#00FFFFFF" Offset="0"/>
+              <GradientStop Color="#407FE9DA" Offset="0.5"/>
+              <GradientStop Color="#00FFFFFF" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,-20,0,0">
+          <Grid Width="170" Height="170" HorizontalAlignment="Center">
+            <Image Source="Assets/mark.png" Width="150" Height="150" RenderOptions.BitmapScalingMode="HighQuality">
+              <Image.Effect><DropShadowEffect BlurRadius="46" ShadowDepth="0" Color="#2DE2C5" Opacity="0.9"/></Image.Effect>
+              <Image.RenderTransform><TranslateTransform x:Name="Float"/></Image.RenderTransform>
+            </Image>
+          </Grid>
+          <TextBlock Text="Onda" FontSize="46" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+          <TextBlock Text="Ton son, en direct." FontSize="15" Foreground="#A9B4C4" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+        </StackPanel>
+        <TextBlock x:Name="HeroVersion" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,24" FontSize="12" Foreground="#66707F"/>
+      </Grid>
+
+      <!-- ═════════ Contenu ═════════ -->
+      <Grid Grid.Column="1">
+        <!-- barre de fenêtre -->
+        <Grid x:Name="DragBar" Height="52" VerticalAlignment="Top" Background="Transparent">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,12,0" VerticalAlignment="Top">
+            <Button x:Name="MinBtn" Style="{StaticResource ChromeButton}" Click="Min_Click" ToolTip="Réduire">
+              <Path Data="M0,0 L10,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"/>
+            </Button>
+            <Button x:Name="CloseBtn" Style="{StaticResource ChromeButton}" Click="Close_Click" ToolTip="Fermer">
+              <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- Page : bienvenue -->
+        <Grid x:Name="PageWelcome" Margin="52,64,52,40">
+          <StackPanel VerticalAlignment="Top">
+            <TextBlock Text="INSTALLATION" FontSize="11" FontWeight="SemiBold" Foreground="#2DE2C5" Margin="2,0,0,10">
+              <TextBlock.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="0" Color="#2DE2C5" Opacity="0.7"/></TextBlock.Effect>
+            </TextBlock>
+            <TextBlock x:Name="WelcomeTitle" Text="Bienvenue dans Onda" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+            <TextBlock x:Name="WelcomeSub" Text="Pilote le son de ton PC pendant tes lives : micro, musique, applis, depuis ton téléphone." FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+            <StackPanel x:Name="Features" Margin="0,30,0,0">
+              <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border Width="42" Height="42" CornerRadius="13" Background="#242DE2C5" BorderBrush="#402DE2C5" BorderThickness="1">
+                  <Path Width="20" Height="20" Stretch="Uniform" Stroke="#7FE9DA" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M9,3 H15 V14 H9 Z M5.5,11 A6.5,6.5 0 0 0 18.5,11 M12,17.5 V21 M8.5,21 H15.5"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="Micro, musique et applis" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+                  <TextBlock Text="Volume général, micro et chaque appli : Spotify, TikTok LIVE Studio…" FontSize="12.5" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+              </Grid>
+              <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border Width="42" Height="42" CornerRadius="13" Background="#242DE2C5" BorderBrush="#402DE2C5" BorderThickness="1">
+                  <Path Width="20" Height="20" Stretch="Uniform" Stroke="#7FE9DA" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3.5,3.5 H10 V10 H3.5 Z M14,3.5 H20.5 V10 H14 Z M3.5,14 H10 V20.5 H3.5 Z M14,14 H16.5 V16.5 H14 Z M18,18 H20.5 V20.5 H18 Z"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="Appairage par QR code" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+                  <TextBlock Text="Ton téléphone se connecte au PC sur ton Wi-Fi, sans compte." FontSize="12.5" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+              </Grid>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border Width="42" Height="42" CornerRadius="13" Background="#242DE2C5" BorderBrush="#402DE2C5" BorderThickness="1">
+                  <Path Width="20" Height="20" Stretch="Uniform" Stroke="#7FE9DA" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M2,4 H16 V14 H2 Z M6,18 H12 M9,14 V18 M16.5,8 H22 V20 H16.5 Z"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="Scènes de live" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+                  <TextBlock Text="Début de live, pause, fin : tout se règle d’un geste, en fondu." FontSize="12.5" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+
+            <!-- Options -->
+            <Border x:Name="OptionsPanel" Visibility="Collapsed" Margin="0,22,0,0" Padding="16" CornerRadius="16" Background="#0AFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+              <StackPanel>
+                <TextBlock Text="Dossier d’installation" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <TextBox x:Name="DirBox" Style="{StaticResource Field}"/>
+                  <Button Grid.Column="1" Style="{StaticResource GhostButton}" Height="44" Width="100" Margin="8,0,0,0" Content="Parcourir" Click="Browse_Click"/>
+                </Grid>
+                <CheckBox x:Name="DesktopCheck" Style="{StaticResource Switch}" IsChecked="True" Margin="0,14,0,0" Content="Raccourci sur le Bureau"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel VerticalAlignment="Bottom">
+            <Button x:Name="InstallBtn" Style="{StaticResource PrimaryButton}" Click="Install_Click">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="InstallBtnText" Text="Installer Onda" VerticalAlignment="Center"/>
+                <Path Data="M0,5 H12 M7,0 L12,5 L7,10" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="10,1,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Grid Margin="2,16,2,0">
+              <Button x:Name="OptionsBtn" Style="{StaticResource LinkButton}" Content="Options d’installation" HorizontalAlignment="Left" Click="Options_Click"/>
+              <TextBlock x:Name="SizeText" HorizontalAlignment="Right" FontSize="12" Foreground="#66707F" Text="Aucun droit administrateur requis"/>
+            </Grid>
+          </StackPanel>
+        </Grid>
+
+        <!-- Page : progression -->
+        <Grid x:Name="PageProgress" Margin="52,64,52,40" Visibility="Collapsed">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="ProgressEyebrow" Text="INSTALLATION EN COURS" FontSize="11" FontWeight="SemiBold" Foreground="#2DE2C5" Margin="2,0,0,10"/>
+            <TextBlock x:Name="ProgressTitle" Text="Installation d’Onda" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Margin="0,40,0,0">
+              <TextBlock x:Name="Percent" Text="0" FontSize="72" FontWeight="SemiBold" Foreground="White">
+                <TextBlock.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="0" Color="#2DE2C5" Opacity="0.8"/></TextBlock.Effect>
+              </TextBlock>
+              <TextBlock Text="%" FontSize="28" Foreground="#9A9AB0" Margin="6,0,0,14" VerticalAlignment="Bottom"/>
+            </StackPanel>
+            <Grid Height="8" Margin="0,14,0,0">
+              <Border CornerRadius="4" Background="#14FFFFFF"/>
+              <Border x:Name="Bar" CornerRadius="4" HorizontalAlignment="Left" Width="0" Background="{StaticResource AccentBrush}" ClipToBounds="True">
+                <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="0" Color="#2DE2C5" Opacity="0.9"/></Border.Effect>
+                <Rectangle Width="120" HorizontalAlignment="Left">
+                  <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                      <GradientStop Color="#00FFFFFF" Offset="0"/>
+                      <GradientStop Color="#66FFFFFF" Offset="0.5"/>
+                      <GradientStop Color="#00FFFFFF" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Rectangle.Fill>
+                  <Rectangle.RenderTransform><TranslateTransform x:Name="Shimmer" X="-120"/></Rectangle.RenderTransform>
+                </Rectangle>
+              </Border>
+            </Grid>
+            <TextBlock x:Name="StatusText" Text="Préparation…" FontSize="12.5" Foreground="{StaticResource MutedBrush}" Margin="0,14,0,0" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </Grid>
+
+        <!-- Page : terminé -->
+        <Grid x:Name="PageDone" Margin="52,64,52,40" Visibility="Collapsed">
+          <StackPanel VerticalAlignment="Center">
+            <Grid Width="96" Height="96" HorizontalAlignment="Left">
+              <Ellipse Fill="{StaticResource AccentBrush}">
+                <Ellipse.Effect><DropShadowEffect BlurRadius="40" ShadowDepth="0" Color="#2DE2C5" Opacity="0.9"/></Ellipse.Effect>
+              </Ellipse>
+              <Ellipse Stroke="#40FFFFFF" StrokeThickness="1"/>
+              <Path x:Name="CheckPath" Data="M28,49 L42,63 L69,34" Stroke="White" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeDashArray="12 12" StrokeDashOffset="12"/>
+            </Grid>
+            <TextBlock x:Name="DoneTitle" Text="Onda est prêt" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,30,0,0"/>
+            <TextBlock x:Name="DoneSub" Text="Retrouve Onda dans le menu Démarrer et sur ton Bureau." FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel VerticalAlignment="Bottom">
+            <Button x:Name="LaunchBtn" Style="{StaticResource PrimaryButton}" Click="Launch_Click" Content="Ouvrir Onda"/>
+            <Button x:Name="FinishBtn" Style="{StaticResource LinkButton}" Content="Fermer" HorizontalAlignment="Center" Margin="0,16,0,0" Click="Close_Click"/>
+          </StackPanel>
+        </Grid>
+
+        <!-- Page : désinstallation -->
+        <Grid x:Name="PageUninstall" Margin="52,64,52,40" Visibility="Collapsed">
+          <StackPanel VerticalAlignment="Top">
+            <TextBlock Text="DÉSINSTALLATION" FontSize="11" FontWeight="SemiBold" Foreground="#FF6B8B" Margin="2,0,0,10"/>
+            <TextBlock Text="Désinstaller Onda ?" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+            <TextBlock Text="Les réglages d’Onda (scènes, raccourcis, appareils appairés) seront supprimés de ce PC." FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+            <Border Margin="0,30,0,0" Padding="16" CornerRadius="16" Background="#0AFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+              <CheckBox x:Name="RemoveDataCheck" Style="{StaticResource Switch}" Content="Effacer aussi les réglages de cet ordinateur"/>
+            </Border>
+          </StackPanel>
+          <Grid VerticalAlignment="Bottom">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button Style="{StaticResource GhostButton}" Content="Annuler" Click="Close_Click"/>
+            <Button Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="Désinstaller" Click="Uninstall_Click"/>
+          </Grid>
+        </Grid>
+
+        <!-- Page : erreur -->
+        <Grid x:Name="PageError" Margin="52,64,52,40" Visibility="Collapsed">
+          <StackPanel VerticalAlignment="Center">
+            <Border Width="72" Height="72" CornerRadius="22" Background="#26FF6B8B" HorizontalAlignment="Left" BorderBrush="#55FF6B8B" BorderThickness="1">
+              <TextBlock Text="!" FontSize="36" FontWeight="Bold" Foreground="#FF8DA6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="Un problème est survenu" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,26,0,0"/>
+            <TextBlock x:Name="ErrorText" FontSize="14" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Grid VerticalAlignment="Bottom">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button Style="{StaticResource GhostButton}" Content="Fermer" Click="Close_Click"/>
+            <Button Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="Réessayer" Click="Retry_Click"/>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>
