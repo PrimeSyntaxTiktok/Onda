@@ -10,6 +10,7 @@ const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
+const { Obs, OBS_ACTS } = require('./obs');
 
 const DEFAULT_PORT = 47800;
 const MUSIC_APPS = ['spotify.exe', 'deezer.exe', 'applemusic.exe', 'tidal.exe', 'itunes.exe', 'amazon music.exe', 'vlc.exe', 'foobar2000.exe', 'musicbee.exe', 'aimp.exe', 'youtube music.exe', 'youtube music desktop app.exe', 'qobuz.exe', 'winamp.exe'];
@@ -39,7 +40,55 @@ const BUILTINS = {
 };
 const DEFAULT_SOUNDS = ['applause', 'airhorn', 'drumroll', 'rimshot', 'ding', 'win', 'fail', 'whoosh', 'countdown'];
 const COLORS = ['aqua', 'blue', 'violet', 'pink', 'red', 'amber', 'lime', 'slate'];
-const STEP_TYPES = ['keys', 'wait', 'scene', 'sound', 'stopSounds', 'mic', 'media', 'tts', 'live', 'vol', 'panic', 'duck'];
+const STEP_TYPES = ['keys', 'wait', 'scene', 'sound', 'stopSounds', 'mic', 'media', 'tts', 'live', 'vol', 'panic', 'duck',
+  'macro', 'mute', 'volStep', 'device', 'open', 'url', 'text', 'http', 'counter', 'overlay', 'timer', 'obs', 'system', 'randomSound', 'undo', 'page', 'profile'];
+const TRIGGERS = ['liveStart', 'liveStop', 'timerEnd', 'every', 'clock', 'counter', 'scene', 'panic', 'micMute', 'micOpen', 'obsScene', 'obsStream', 'obsStreamStop'];
+const KEY_SIZES = ['1', 'w', 't', 'b'];
+const onoff = v => (['on', 'off', 'toggle'].includes(v) ? v : 'toggle');
+const idOf = v => (/^[A-Za-z0-9_-]{1,16}$/.test(String(v || '')) ? String(v) : null);
+
+// Deck par défaut : un profil « Live » avec trois pages prêtes à l'emploi
+function defaultDeck() {
+  const k = (label, icon, color, steps, extra) => Object.assign({ id: uid(5), label, icon, color, size: '1', steps, hold: [] }, extra || {});
+  const sounds = DEFAULT_SOUNDS.map(kd => k(BUILTINS[kd][0], BUILTINS[kd][1], BUILTINS[kd][2], [{ t: 'sound', id: 'b-' + kd }]));
+  return {
+    cols: 0,
+    profiles: [{
+      id: 'live', name: 'Live', icon: 'live',
+      pages: [
+        { id: 'main', name: 'Principal', keys: [
+          k('Micro', 'mic', 'aqua', [{ t: 'mic', v: 'toggle' }], { size: 'w' }),
+          k('Coupure', 'shield', 'red', [{ t: 'panic', v: 'toggle' }]),
+          k('Chrono', 'clock', 'red', [{ t: 'live', a: 'toggle' }]),
+          k('Ducking', 'duck', 'blue', [{ t: 'duck', v: 'toggle' }]),
+          k('Lecture', 'play', 'violet', [{ t: 'media', a: 'toggle' }], { hold: [{ t: 'media', a: 'next' }] }),
+          k('Musique +', 'volUp', 'violet', [{ t: 'volStep', target: 'music', d: 0.1 }]),
+          k('Musique −', 'volDown', 'violet', [{ t: 'volStep', target: 'music', d: -0.1 }]),
+          k('Début', 'live', 'red', [{ t: 'scene', id: 'start' }]),
+          k('Discussion', 'talk', 'aqua', [{ t: 'scene', id: 'talk' }]),
+          k('Pause', 'coffee', 'amber', [{ t: 'scene', id: 'pause' }, { t: 'overlay', text: 'Petite pause, je reviens vite !', ms: 0 }]),
+          k('Fin', 'flag', 'violet', [{ t: 'scene', id: 'end' }], { confirm: true }),
+          k('Applaudir', 'clap', 'amber', [{ t: 'sound', id: 'b-applause' }]),
+          k('Merci !', 'gift', 'pink', [{ t: 'sound', id: 'b-win' }, { t: 'counter', id: 'gifts', op: 'inc', n: 1 }, { t: 'tts', text: 'Merci pour le cadeau !' }]),
+          k('Hasard', 'dice', 'lime', [{ t: 'randomSound', ids: [] }]),
+          k('Sons', 'folder', 'pink', [{ t: 'page', id: 'sounds' }]),
+          k('OBS', 'broadcast', 'slate', [{ t: 'page', id: 'obs' }]),
+        ] },
+        { id: 'sounds', name: 'Sons', keys: [k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }])].concat(sounds, [k('Stop', 'stop', 'red', [{ t: 'stopSounds' }])]) },
+        { id: 'obs', name: 'OBS', keys: [
+          k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }]),
+          k('Stream', 'broadcast', 'red', [{ t: 'obs', a: 'stream', v: 'toggle' }], { confirm: true }),
+          k('Enregistrer', 'rec', 'red', [{ t: 'obs', a: 'record', v: 'toggle' }]),
+          k('Pause enreg.', 'pause', 'amber', [{ t: 'obs', a: 'recPause', v: 'toggle' }]),
+          k('Replay', 'film', 'blue', [{ t: 'obs', a: 'replay' }]),
+          k('Caméra virt.', 'cam', 'blue', [{ t: 'obs', a: 'vcam', v: 'toggle' }]),
+          k('Capture', 'image', 'aqua', [{ t: 'system', a: 'screenshot' }]),
+          k('Verrouiller', 'lock', 'slate', [{ t: 'system', a: 'lock' }], { confirm: true }),
+        ] },
+      ],
+    }],
+  };
+}
 const SOUND_TYPES = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav', 'audio/ogg': 'ogg', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/opus': 'opus' };
 const SOUND_EXT = ['mp3', 'wav', 'ogg', 'webm', 'm4a', 'aac', 'flac', 'opus'];
 const MAX_SOUND = 15 * 1024 * 1024;
@@ -92,6 +141,18 @@ class Agent extends EventEmitter {
     this.macroRuns = new Map();
     this.hotkeyErrors = [];
     this.timerT = null;
+    this.banner = null;
+    this.bannerT = null;
+    this.deckRev = 1;
+    this.firing = 0;
+    this.autoLast = new Map();
+    this.lastMic = null;
+    this.host = opts.host || {};
+    this.started = Date.now();
+    this.obs = new Obs();
+    this.obs.on('change', () => this.push());
+    this.obs.on('scene', name => this.fire('obsScene', { name }));
+    this.obs.on('stream', on => this.fire(on ? 'obsStream' : 'obsStreamStop'));
     this.load();
     this.port = Number(opts.port) || this.cfg.port || DEFAULT_PORT;
   }
@@ -124,7 +185,18 @@ class Agent extends EventEmitter {
       soundVol: clamp(c.soundVol, 0, 1, 0.8),
       tts: obj(c.tts, { voice: '', rate: 1, vol: 1 }),
       hotkeys: obj(c.hotkeys, { mic: '', panic: '', duck: '', live: '', stop: '' }),
+      images: obj(c.images, {}),
+      counters: Array.isArray(c.counters) ? c.counters : [{ id: 'gifts', name: 'Cadeaux', v: 0, goal: 50, icon: 'gift', color: 'pink', show: true }],
+      autos: Array.isArray(c.autos) ? c.autos : [
+        { id: 'a1', name: 'Rappel abonnement', on: false, trig: { t: 'every', min: 15, liveOnly: true }, steps: [{ t: 'tts', text: 'Pense à t’abonner si le live te plaît !' }, { t: 'overlay', text: 'Abonne-toi si le live te plaît ❤', ms: 8000 }] },
+        { id: 'a2', name: 'Fin du minuteur', on: true, trig: { t: 'timerEnd' }, steps: [{ t: 'sound', id: 'b-ding' }] },
+      ],
+      obs: obj(c.obs, { on: false, host: '127.0.0.1', port: 4455, pass: '' }),
     };
+    this.cfg.deck = c.deck ? this.cleanDeck(c.deck) : defaultDeck();
+    this.cfg.counters = this.cfg.counters.slice(0, 24).map(x => this.cleanCounter(x));
+    this.cfg.autos = this.cfg.autos.slice(0, 40).map(x => this.cleanAuto(x));
+    this.gcImages();
     this.code = this.newCode();
     this.save();
     this.armTimer();
@@ -149,6 +221,9 @@ class Agent extends EventEmitter {
   /* ───────── Démarrage ───────── */
 
   start() {
+    this.obs.configure(this.cfg.obs);
+    clearInterval(this.autoTick);
+    this.autoTick = setInterval(() => this.tickAutos(), 10000);
     if (!this.engineLaunched) { this.engineLaunched = true; this.startEngine(); this.emitHotkeys(); }
     this.server = http.createServer((req, res) => this.http(req, res));
     this.wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
@@ -166,6 +241,8 @@ class Agent extends EventEmitter {
   }
 
   stop() {
+    this.obs.stop();
+    clearInterval(this.autoTick);
     this.stopping = true;
     for (const c of this.clients) { try { c.ws.close(); } catch (e) { /* déjà fermé */ } }
     try { this.server && this.server.close(); } catch (e) { /* déjà fermé */ }
@@ -210,6 +287,10 @@ class Agent extends EventEmitter {
       case 'state':
         delete m.t;
         this.audio = m;
+        if (m.in) {
+          if (this.lastMic != null && this.lastMic !== m.in.mute) this.fire(m.in.mute ? 'micMute' : 'micOpen');
+          this.lastMic = m.in.mute;
+        }
         this.push();
         this.emit('audio', m);
         break;
@@ -335,6 +416,11 @@ class Agent extends EventEmitter {
       timer: c.timer,
       soundVol: c.soundVol,
       tts: c.tts,
+      deckRev: this.deckRev,
+      counters: c.counters,
+      autos: c.autos,
+      banner: this.banner,
+      obs: Object.assign({}, this.obs.state, { on: c.obs.on, host: c.obs.host, port: c.obs.port, hasPass: !!c.obs.pass }),
       hotkeys: c.hotkeys,
       hotkeyErrors: this.hotkeyErrors,
       panic: !!this.panic,
@@ -352,7 +438,7 @@ class Agent extends EventEmitter {
       let lite = null;
       for (const c of this.clients) {
         if (!c.auth) continue;
-        if (c.readonly) c.sendRaw(lite || (lite = JSON.stringify({ t: 'state', now: snap.now, name: snap.name, audio: snap.audio && { in: snap.audio.in, out: snap.audio.out }, media: snap.media, live: snap.live, timer: snap.timer, panic: snap.panic })));
+        if (c.readonly) c.sendRaw(lite || (lite = JSON.stringify({ t: 'state', now: snap.now, name: snap.name, audio: snap.audio && { in: snap.audio.in, out: snap.audio.out }, media: snap.media, live: snap.live, timer: snap.timer, panic: snap.panic, banner: snap.banner, counters: snap.counters.filter(x => x.show), obs: { streaming: snap.obs.streaming, recording: snap.obs.recording, scene: snap.obs.scene } })));
         else c.sendRaw(raw);
       }
       this.emit('changed');
@@ -482,6 +568,8 @@ class Agent extends EventEmitter {
     c.send(this.snapshot());
     if (Object.keys(this.icons).length) c.send({ t: 'icons', icons: this.icons });
     for (const [id, data] of this.covers) c.send({ t: 'cover', id, data });
+    this.sendDeck(c);
+    this.sendImages(c);
     if (c.local) this.pairInfo().then(info => c.send(info));
     this.emitClients();
   }
@@ -555,6 +643,7 @@ class Agent extends EventEmitter {
     if (x.sound) this.playSound(x.sound);
     if (x.duck === 'on' || x.duck === 'off') this.setDuck({ on: x.duck === 'on' });
     this.broadcast({ t: 'scene', id: s.id });
+    this.fire('scene', { id: s.id });
     this.push();
   }
 
@@ -575,6 +664,7 @@ class Agent extends EventEmitter {
       if (a.in) this.setMute('in', true);
       this.stopSounds();
       this.broadcast({ t: 'toast', kind: 'error', text: 'Coupure d’urgence : micro et sons coupés' });
+      this.fire('panic');
     } else if (!on && this.panic) {
       const p = this.panic;
       this.panic = null;
@@ -614,13 +704,22 @@ class Agent extends EventEmitter {
     this.save(); this.updateMeters(); this.push();
   }
 
-  liveStart() { if (!this.cfg.live.start) { this.cfg.live.start = Date.now(); this.save(); this.push(); } }
+  liveStart() { if (!this.cfg.live.start) { this.cfg.live.start = Date.now(); this.save(); this.push(); this.fire('liveStart'); } }
   liveStop() {
     if (!this.cfg.live.start) return;
     this.cfg.live.last = Date.now() - this.cfg.live.start;
     this.cfg.live.start = null;
     this.save(); this.push();
+    this.fire('liveStop');
   }
+
+  startTimer(sec, label) {
+    sec = clamp(sec, 5, 6 * 3600, 300);
+    this.cfg.timer = { end: Date.now() + sec * 1000, total: sec * 1000, label: str(label, 40) };
+    this.save(); this.armTimer(); this.push();
+  }
+
+  cancelTimer() { this.cfg.timer = { end: null, total: 0, label: '' }; clearTimeout(this.timerT); this.save(); this.push(); }
 
   armTimer() {
     clearTimeout(this.timerT);
@@ -632,6 +731,7 @@ class Agent extends EventEmitter {
       const label = t.label;
       t.end = null; this.save(); this.push();
       this.broadcast({ t: 'alarm', text: label ? 'Minuteur terminé : ' + label : 'Minuteur terminé' });
+      this.fire('timerEnd');
     }, Math.min(left, 2 ** 31 - 1));
   }
 
@@ -683,7 +783,7 @@ class Agent extends EventEmitter {
 
   cleanSteps(steps) {
     const out = [];
-    for (const s of Array.isArray(steps) ? steps.slice(0, 24) : []) {
+    for (const s of Array.isArray(steps) ? steps.slice(0, 32) : []) {
       if (!s || !STEP_TYPES.includes(s.t)) continue;
       const o = { t: s.t };
       if (s.t === 'keys') { o.combo = str(s.combo, 60).toLowerCase(); if (!/^[a-z0-9+*./\- ]+$/.test(o.combo)) continue; }
@@ -694,6 +794,21 @@ class Agent extends EventEmitter {
       if (s.t === 'live') o.a = ['start', 'stop', 'toggle'].includes(s.a) ? s.a : 'toggle';
       if (s.t === 'tts') { o.text = str(s.text, 300); if (!o.text) continue; }
       if (s.t === 'vol') { o.target = s.target === 'music' ? 'music' : this.target(s.target); if (!o.target) continue; o.v = clamp01(s.v); o.ms = clamp(s.ms, 0, 10000, 600); }
+      if (s.t === 'macro') o.id = str(s.id, 40);
+      if (s.t === 'mute') { o.target = s.target === 'music' ? 'music' : this.target(s.target); if (!o.target) continue; o.v = onoff(s.v); }
+      if (s.t === 'volStep') { o.target = s.target === 'music' ? 'music' : this.target(s.target); if (!o.target) continue; o.d = clamp(s.d, -0.5, 0.5, 0.05); }
+      if (s.t === 'device') { o.id = str(s.id, 200); if (!o.id) continue; }
+      if (s.t === 'open') { o.path = str(s.path, 300); if (!o.path) continue; }
+      if (s.t === 'url') { o.url = str(s.url, 500); if (!/^https?:\/\//i.test(o.url)) continue; }
+      if (s.t === 'text') { o.text = String(s.text == null ? '' : s.text).replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 1000); if (!o.text) continue; }
+      if (s.t === 'http') { o.method = ['GET', 'POST', 'PUT'].includes(s.method) ? s.method : 'GET'; o.url = str(s.url, 500); if (!/^https?:\/\//i.test(o.url)) continue; o.body = String(s.body == null ? '' : s.body).slice(0, 2000); }
+      if (s.t === 'counter') { o.id = str(s.id, 40); o.op = ['inc', 'dec', 'reset', 'set'].includes(s.op) ? s.op : 'inc'; o.n = Math.round(clamp(s.n, -1e6, 1e6, 1)); }
+      if (s.t === 'overlay') { o.text = str(s.text, 120); o.ms = clamp(s.ms, 0, 3600000, 5000); }
+      if (s.t === 'timer') { o.a = s.a === 'cancel' ? 'cancel' : 'start'; o.sec = clamp(s.sec, 5, 6 * 3600, 300); o.label = str(s.label, 40); }
+      if (s.t === 'obs') { o.a = OBS_ACTS.includes(s.a) ? s.a : 'scene'; o.name = str(s.name, 100); o.scene = str(s.scene, 100); o.v = onoff(s.v); }
+      if (s.t === 'system') o.a = ['lock', 'screenshot', 'snip', 'desktop', 'taskmgr', 'calc', 'explorer'].includes(s.a) ? s.a : 'screenshot';
+      if (s.t === 'randomSound') o.ids = (Array.isArray(s.ids) ? s.ids : []).slice(0, 60).map(x => str(x, 40)).filter(Boolean);
+      if (s.t === 'page' || s.t === 'profile') { o.id = str(s.id, 16); if (!o.id) continue; }
       out.push(o);
     }
     return out;
@@ -701,24 +816,47 @@ class Agent extends EventEmitter {
 
   runMacro(id) {
     const mc = this.cfg.macros.find(x => x.id === id);
-    if (!mc) return;
-    const prev = this.macroRuns.get(id);
-    if (prev) { prev.cancel = true; this.macroRuns.delete(id); this.broadcast({ t: 'macro', id, running: false }); return; }
+    if (mc) this.runSteps('m:' + id, mc.steps || [], { t: 'macro', id });
+  }
+
+  // Exécute une suite d'étapes ; relancer une suite avec attentes pendant qu'elle tourne l'arrête
+  runSteps(key, steps, ev) {
+    const prev = this.macroRuns.get(key);
+    if (prev) { prev.cancel = true; this.macroRuns.delete(key); if (ev) this.broadcast(Object.assign({ running: false }, ev)); return; }
+    if (!steps || !steps.length) return;
     const run = { cancel: false };
-    this.macroRuns.set(id, run);
-    this.broadcast({ t: 'macro', id, running: true });
-    const steps = mc.steps || [];
+    if (steps.some(s => s.t === 'wait')) this.macroRuns.set(key, run);
+    if (ev) this.broadcast(Object.assign({ running: true }, ev));
     let i = 0;
     const next = () => {
       if (run.cancel) return;
-      if (i >= steps.length) { this.macroRuns.delete(id); this.broadcast({ t: 'macro', id, running: false }); return; }
+      if (i >= steps.length) { this.macroRuns.delete(key); if (ev) this.broadcast(Object.assign({ running: false }, ev)); return; }
       const s = steps[i++];
       if (s.t === 'wait') { setTimeout(next, s.ms); return; }
-      try { this.step(s); } catch (e) { this.emit('log', 'macro : ' + e.message); }
-      setTimeout(next, s.t === 'keys' ? 80 : 30);
+      try { this.step(s); } catch (e) { this.emit('log', 'étape : ' + e.message); }
+      setTimeout(next, s.t === 'keys' || s.t === 'text' ? 90 : 30);
     };
     next();
   }
+
+  findKey(id) {
+    for (const p of this.cfg.deck.profiles) for (const g of p.pages) for (const k of g.keys) if (k.id === id) return k;
+    return null;
+  }
+
+  runKey(id, hold) {
+    const k = this.findKey(id);
+    if (k) this.runSteps('k:' + id + (hold ? ':h' : ''), hold ? k.hold : k.steps, { t: 'key', id });
+  }
+
+  curOf(target) {
+    const a = this.audioView() || {};
+    if (target === 'out') return a.out || null;
+    if (target === 'in') return a.in || null;
+    return (a.apps || []).find(x => 'app:' + x.key === target) || null;
+  }
+
+  targetsOf(t) { return t === 'music' ? this.musicKeys().map(k => 'app:' + k) : [t]; }
 
   step(s) {
     const a = this.audio || {};
@@ -738,7 +876,246 @@ class Agent extends EventEmitter {
         if (s.target === 'music') for (const k of this.musicKeys()) this.setVol('app:' + k, s.v, s.ms);
         else this.setVol(s.target, s.v, s.ms);
         break;
+      case 'macro': if (this.firing < 4) { this.firing++; try { this.runMacro(s.id); } finally { this.firing--; } } break;
+      case 'mute': for (const t of this.targetsOf(s.target)) { const cur = this.curOf(t); if (cur) this.setMute(t, flip(s.v, cur.mute)); } break;
+      case 'volStep': for (const t of this.targetsOf(s.target)) { const cur = this.curOf(t); if (cur) this.setVol(t, clamp01(cur.vol + s.d), 150); } break;
+      case 'device': this.send({ c: 'default', id: s.id }); break;
+      case 'open': this.openPath(s.path); break;
+      case 'url': this.openUrl(s.url); break;
+      case 'text': this.typeText(s.text); break;
+      case 'http': this.httpCall(s); break;
+      case 'counter': this.counterOp(s.id, s.op, s.n); break;
+      case 'overlay': this.showBanner(s.text, s.ms); break;
+      case 'timer': if (s.a === 'cancel') this.cancelTimer(); else this.startTimer(s.sec, s.label); break;
+      case 'obs': this.obs.action(s).catch(e => this.broadcast({ t: 'toast', kind: 'error', text: 'OBS : ' + e.message })); break;
+      case 'system': this.system(s.a); break;
+      case 'randomSound': {
+        const ids = this.cfg.sounds.map(x => x.id);
+        const pool = s.ids && s.ids.length ? s.ids.filter(id => ids.includes(id)) : ids;
+        if (pool.length) this.playSound(pool[Math.floor(Math.random() * pool.length)]);
+        break;
+      }
+      case 'undo': this.restoreUndo(); break;
     }
+  }
+
+  /* ───────── Actions « Stream Deck » vers le PC ───────── */
+
+  openPath(p) {
+    if (this.host.openPath) { this.host.openPath(p).then(err => { if (err) this.broadcast({ t: 'toast', kind: 'error', text: 'Ouverture impossible : ' + err }); }); return; }
+    try { spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { this.broadcast({ t: 'toast', kind: 'error', text: 'Ouverture impossible' }); }
+  }
+
+  openUrl(u) {
+    if (this.host.openUrl) { this.host.openUrl(u); return; }
+    try { spawn('explorer.exe', [u], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { /* */ }
+  }
+
+  typeText(text) {
+    const cb = this.host.clipboard;
+    if (!cb) { this.broadcast({ t: 'toast', kind: 'error', text: 'La saisie de texte passe par l’appli Onda du PC' }); return; }
+    const old = cb.read();
+    cb.write(text);
+    setTimeout(() => this.send({ c: 'keys', combo: 'ctrl+v' }), 40);
+    setTimeout(() => cb.write(old), 900);
+  }
+
+  httpCall(s) {
+    const json = /^\s*[[{]/.test(s.body || '');
+    const opt = { method: s.method, headers: {}, signal: AbortSignal.timeout(8000) };
+    if (s.method !== 'GET' && s.body) { opt.body = s.body; opt.headers['Content-Type'] = json ? 'application/json' : 'text/plain; charset=utf-8'; }
+    fetch(s.url, opt)
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); })
+      .catch(e => this.broadcast({ t: 'toast', kind: 'error', text: 'Requête web : ' + (e.name === 'TimeoutError' ? 'pas de réponse' : e.message) }));
+  }
+
+  system(a) {
+    const keys = { screenshot: 'win+printscreen', snip: 'win+shift+s', desktop: 'win+d', taskmgr: 'ctrl+shift+esc', explorer: 'win+e' };
+    if (keys[a]) { this.send({ c: 'keys', combo: keys[a] }); return; }
+    const run = (cmd, args) => { try { spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (e) { /* */ } };
+    if (a === 'lock') run('rundll32.exe', ['user32.dll,LockWorkStation']);
+    if (a === 'calc') run('calc.exe', []);
+  }
+
+  /* ───────── Bandeau d'incrustation ───────── */
+
+  showBanner(text, ms) {
+    clearTimeout(this.bannerT);
+    text = str(text, 120);
+    this.banner = text ? { text, until: ms ? Date.now() + ms : 0, id: uid(3) } : null;
+    if (text && ms) this.bannerT = setTimeout(() => { this.banner = null; this.push(); }, ms);
+    this.push();
+  }
+
+  /* ───────── Compteurs ───────── */
+
+  cleanCounter(x) {
+    x = x || {};
+    return { id: idOf(x.id) || uid(5), name: str(x.name, 24) || 'Compteur', v: Math.round(clamp(x.v, -1e9, 1e9, 0)), goal: Math.round(clamp(x.goal, 0, 1e9, 0)), icon: icon(x.icon || 'hash'), color: color(x.color), show: x.show !== false };
+  }
+
+  counterOp(id, op, n) {
+    const c = this.cfg.counters.find(x => x.id === id);
+    if (!c) return;
+    const old = c.v;
+    n = Math.round(Number(n) || 0);
+    if (op === 'inc') c.v += n || 1;
+    else if (op === 'dec') c.v -= n || 1;
+    else if (op === 'reset') c.v = 0;
+    else if (op === 'set') c.v = n;
+    if (c.v === old) return;
+    this.save(); this.push();
+    this.fire('counter', { id, old, v: c.v });
+  }
+
+  /* ───────── Automatisations ───────── */
+
+  cleanAuto(x) {
+    x = x || {};
+    const t = x.trig || {};
+    const trig = { t: TRIGGERS.includes(t.t) ? t.t : 'liveStart' };
+    if (trig.t === 'every') { trig.min = clamp(t.min, 1, 720, 15); trig.liveOnly = t.liveOnly !== false; }
+    if (trig.t === 'clock') trig.time = /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time) ? t.time : '20:00';
+    if (trig.t === 'counter') { trig.id = str(t.id, 40); trig.at = Math.round(clamp(t.at, -1e9, 1e9, 10)); trig.repeat = !!t.repeat; }
+    if (trig.t === 'scene') trig.id = str(t.id, 40);
+    if (trig.t === 'obsScene') trig.name = str(t.name, 100);
+    return { id: idOf(x.id) || uid(5), name: str(x.name, 40) || 'Automatisation', on: x.on !== false, trig, steps: this.cleanSteps(x.steps) };
+  }
+
+  fire(t, data) {
+    if (this.firing > 3) return;
+    for (const a of this.cfg.autos) {
+      if (!a.on || a.trig.t !== t) continue;
+      const g = a.trig;
+      if (t === 'scene' && g.id && g.id !== data.id) continue;
+      if (t === 'obsScene' && g.name && g.name !== data.name) continue;
+      if (t === 'counter') {
+        if (g.id !== data.id) continue;
+        const hit = g.repeat && g.at > 0 ? Math.floor(data.v / g.at) > Math.floor(data.old / g.at) : data.old < g.at && data.v >= g.at;
+        if (!hit) continue;
+      }
+      this.runAuto(a);
+    }
+  }
+
+  runAuto(a) {
+    this.firing++;
+    try { this.autoLast.set(a.id, Date.now()); this.runSteps('a:' + a.id, a.steps, { t: 'auto', id: a.id }); } finally { this.firing--; }
+  }
+
+  tickAutos() {
+    const now = Date.now();
+    const d = new Date(now);
+    const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    for (const a of this.cfg.autos) {
+      if (!a.on) continue;
+      const g = a.trig, last = this.autoLast.get(a.id) || 0;
+      if (g.t === 'every') {
+        const live = this.cfg.live.start;
+        if (g.liveOnly && !live) continue;
+        const ref = Math.max(last, g.liveOnly ? live : this.started);
+        if (now - ref >= g.min * 60000) this.runAuto(a);
+      } else if (g.t === 'clock' && hm === g.time && now - last > 70000) this.runAuto(a);
+    }
+  }
+
+  /* ───────── Deck : profils, pages, touches ───────── */
+
+  cleanDeck(d) {
+    d = d || {};
+    const out = { cols: Math.round(clamp(d.cols, 0, 10, 0)), profiles: [] };
+    const used = new Set();
+    const uniq = v => { let id = idOf(v); while (!id || used.has(id)) id = uid(5); used.add(id); return id; };
+    for (const p of Array.isArray(d.profiles) ? d.profiles.slice(0, 12) : []) {
+      if (!p) continue;
+      const P = { id: uniq(p.id), name: str(p.name, 24) || 'Profil', icon: icon(p.icon || 'deck'), pages: [] };
+      for (const g of Array.isArray(p.pages) ? p.pages.slice(0, 24) : []) {
+        if (!g) continue;
+        const G = { id: uniq(g.id), name: str(g.name, 24) || 'Page', keys: [] };
+        for (const k of Array.isArray(g.keys) ? g.keys.slice(0, 80) : []) if (k) G.keys.push(this.cleanKey(k, uniq));
+        P.pages.push(G);
+      }
+      if (!P.pages.length) P.pages.push({ id: uniq(), name: 'Page 1', keys: [] });
+      out.profiles.push(P);
+    }
+    if (!out.profiles.length) return defaultDeck();
+    return out;
+  }
+
+  cleanKey(k, uniq) {
+    const o = { id: uniq(k.id), label: str(k.label, 28), icon: icon(k.icon || 'star'), color: color(k.color), size: KEY_SIZES.includes(k.size) ? k.size : '1', steps: this.cleanSteps(k.steps), hold: this.cleanSteps(k.hold) };
+    if (k.emoji) o.emoji = Array.from(str(k.emoji, 24)).slice(0, 6).join('');
+    if (k.img) { const id = this.storeImage(k.img); if (id) o.img = id; }
+    if (k.state) o.state = str(k.state, 140);
+    if (k.hideLabel) o.hideLabel = true;
+    if (k.confirm) o.confirm = true;
+    if (k.hotkey) o.hotkey = accel(k.hotkey);
+    return o;
+  }
+
+  storeImage(v) {
+    v = String(v || '');
+    if (this.cfg.images[v]) return v;
+    if (!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > 160000) return '';
+    const id = 'i' + sha(v).slice(0, 12);
+    if (!this.cfg.images[id]) { this.cfg.images[id] = v; this.imagesDirty = true; }
+    return id;
+  }
+
+  gcImages() {
+    const used = new Set();
+    for (const p of this.cfg.deck.profiles) for (const g of p.pages) for (const k of g.keys) if (k.img) used.add(k.img);
+    for (const id of Object.keys(this.cfg.images)) if (!used.has(id)) { delete this.cfg.images[id]; this.imagesDirty = true; }
+  }
+
+  sendDeck(c) {
+    const raw = JSON.stringify({ t: 'deck', deck: this.cfg.deck, rev: this.deckRev });
+    if (c) c.sendRaw(raw); else for (const x of this.clients) if (x.auth && !x.readonly) x.sendRaw(raw);
+  }
+
+  sendImages(c) {
+    const raw = JSON.stringify({ t: 'images', images: this.cfg.images });
+    if (c) c.sendRaw(raw); else for (const x of this.clients) if (x.auth && !x.readonly) x.sendRaw(raw);
+  }
+
+  setDeck(deck, local) {
+    const hot = new Map();
+    for (const p of this.cfg.deck.profiles) for (const g of p.pages) for (const k of g.keys) if (k.hotkey) hot.set(k.id, k.hotkey);
+    this.imagesDirty = false;
+    const d = this.cleanDeck(deck);
+    if (!local) for (const p of d.profiles) for (const g of p.pages) for (const k of g.keys) { if (hot.has(k.id)) k.hotkey = hot.get(k.id); else delete k.hotkey; }
+    this.cfg.deck = d;
+    this.gcImages();
+    this.deckRev++;
+    this.save();
+    this.emitHotkeys();
+    if (this.imagesDirty) this.sendImages();
+    this.sendDeck();
+    this.push();
+  }
+
+  /* ───────── Sauvegarde / restauration ───────── */
+
+  exportData() {
+    const c = JSON.parse(JSON.stringify(this.cfg));
+    delete c.devices; delete c.id; delete c.port;
+    if (c.obs) c.obs.pass = '';
+    return { app: 'onda', format: 1, version: this.version, exported: new Date().toISOString(), cfg: c };
+  }
+
+  importData(data) {
+    if (!data || data.app !== 'onda' || !data.cfg || typeof data.cfg !== 'object' || Array.isArray(data.cfg)) throw new Error('Fichier de sauvegarde Onda invalide');
+    const keep = { id: this.cfg.id, port: this.cfg.port, devices: this.cfg.devices };
+    const next = Object.assign({}, data.cfg, keep);
+    if (next.obs && typeof next.obs === 'object' && !next.obs.pass) next.obs.pass = this.cfg.obs.pass;
+    fs.writeFileSync(this.file, JSON.stringify(next, null, 2));
+    this.load();
+    this.obs.configure(this.cfg.obs);
+    this.deckRev++;
+    this.emitHotkeys();
+    this.sendImages();
+    this.sendDeck();
+    this.push();
   }
 
   /* ───────── Raccourcis clavier globaux du PC ───────── */
@@ -750,6 +1127,7 @@ class Agent extends EventEmitter {
     for (const s of this.cfg.scenes) if (s.hotkey) list.push({ accel: s.hotkey, act: { t: 'scene', id: s.id } });
     for (const s of this.cfg.sounds) if (s.hotkey) list.push({ accel: s.hotkey, act: { t: 'sound', id: s.id } });
     for (const s of this.cfg.macros) if (s.hotkey) list.push({ accel: s.hotkey, act: { t: 'macro', id: s.id } });
+    for (const p of this.cfg.deck.profiles) for (const g of p.pages) for (const k of g.keys) if (k.hotkey) list.push({ accel: k.hotkey, act: { t: 'key', id: k.id } });
     this.emit('hotkeys', list);
   }
 
@@ -766,6 +1144,7 @@ class Agent extends EventEmitter {
       case 'scene': { const s = this.cfg.scenes.find(x => x.id === act.id); if (s) this.applyScene(s); break; }
       case 'sound': this.playSound(act.id); break;
       case 'macro': this.runMacro(act.id); break;
+      case 'key': this.runKey(act.id, false); break;
     }
   }
 
@@ -901,13 +1280,55 @@ class Agent extends EventEmitter {
       case 'limit': cfg.limit.out = clamp(m.out, 0.1, 1, 1); this.save(); if (this.audio && this.audio.out && this.audio.out.vol > cfg.limit.out) this.setVol('out', cfg.limit.out, 300); this.push(); break;
       case 'live.start': this.liveStart(); break;
       case 'live.stop': this.liveStop(); break;
-      case 'timer.start': {
-        const sec = clamp(m.sec, 5, 6 * 3600, 300);
-        cfg.timer = { end: Date.now() + sec * 1000, total: sec * 1000, label: str(m.label, 40) };
-        this.save(); this.armTimer(); this.push();
+      case 'timer.start': this.startTimer(m.sec, m.label); break;
+      case 'timer.cancel': this.cancelTimer(); break;
+      // Stream Deck
+      case 'deck.set': if (m.deck && typeof m.deck === 'object') this.setDeck(m.deck, c.local); break;
+      case 'deck.reset': this.setDeck(defaultDeck(), c.local); break;
+      case 'key.run': this.runKey(str(m.id, 16), !!m.hold); break;
+      case 'steps.run': this.runSteps('t:' + uid(4), this.cleanSteps(m.steps)); break;
+      // Compteurs
+      case 'counter.save': {
+        const x = this.cleanCounter(m.counter);
+        const i = cfg.counters.findIndex(z => z.id === x.id);
+        if (i >= 0) cfg.counters[i] = x; else if (cfg.counters.length < 24) cfg.counters.push(x); else break;
+        this.save(); this.push();
         break;
       }
-      case 'timer.cancel': cfg.timer = { end: null, total: 0, label: '' }; clearTimeout(this.timerT); this.save(); this.push(); break;
+      case 'counter.delete': cfg.counters = cfg.counters.filter(z => z.id !== m.id); this.save(); this.push(); break;
+      case 'counter.op': this.counterOp(str(m.id, 40), m.op, m.n); break;
+      // Automatisations
+      case 'auto.save': {
+        const x = this.cleanAuto(m.auto);
+        const i = cfg.autos.findIndex(z => z.id === x.id);
+        if (i >= 0) cfg.autos[i] = x; else if (cfg.autos.length < 40) cfg.autos.push(x); else break;
+        this.autoLast.delete(x.id);
+        this.save(); this.push();
+        break;
+      }
+      case 'auto.delete': cfg.autos = cfg.autos.filter(z => z.id !== m.id); this.save(); this.push(); break;
+      case 'auto.toggle': { const a = cfg.autos.find(z => z.id === m.id); if (a) { a.on = !!m.on; this.autoLast.delete(a.id); this.save(); this.push(); } break; }
+      case 'auto.run': { const a = cfg.autos.find(z => z.id === m.id); if (a) this.runAuto(a); break; }
+      // Bandeau
+      case 'banner.show': this.showBanner(m.text, clamp(m.ms, 0, 3600000, 0)); break;
+      case 'banner.hide': this.showBanner('', 0); break;
+      // OBS
+      case 'obs.set': {
+        const o = cfg.obs;
+        if (typeof m.on === 'boolean') o.on = m.on;
+        if (m.host != null) o.host = str(m.host, 100).replace(/[^A-Za-z0-9.:\-\[\]]/g, '') || '127.0.0.1';
+        if (m.port != null) o.port = Math.round(clamp(m.port, 1, 65535, 4455));
+        if (m.pass != null) o.pass = String(m.pass).slice(0, 200);
+        this.save(); this.obs.configure(o); this.push();
+        break;
+      }
+      case 'obs.action': { const st = this.cleanSteps([Object.assign({}, m.step, { t: 'obs' })])[0]; if (st) this.step(st); break; }
+      case 'obs.refresh': this.obs.refresh(); break;
+      // Sauvegarde
+      case 'config.export': c.send({ t: 'export', data: this.exportData() }); break;
+      case 'config.import':
+        try { this.importData(m.data); this.broadcast({ t: 'toast', kind: 'ok', text: 'Configuration importée' }); } catch (e) { c.send({ t: 'toast', kind: 'error', text: e.message }); }
+        break;
       case 'hotkey.set': {
         if (!c.local) break;
         if (Object.prototype.hasOwnProperty.call(cfg.hotkeys, m.key)) { cfg.hotkeys[m.key] = accel(m.accel); this.save(); this.emitHotkeys(); this.push(); }

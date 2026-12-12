@@ -95,6 +95,16 @@
             <button class="dev-line" id="outName" type="button"></button>
           </div>
 
+          <div class="panel counters-card">
+            <div class="p-head"><h2>Compteurs</h2><button class="link-btn" id="ctrAdd" type="button">+ Ajouter</button></div>
+            <div class="ctr-list" id="counters"></div>
+          </div>
+
+          <div class="panel obs-card" hidden>
+            <div class="p-head"><h2>OBS</h2><span class="tag" id="obsPill">Hors ligne</span></div>
+            <div id="obsBody"></div>
+          </div>
+
           <div class="panel quick-card">
             <div class="p-head"><h2>Mixage rapide</h2><button class="link-btn" data-goto="mixer" type="button">Mixeur</button></div>
             <div class="qmix" id="qmix"></div>
@@ -149,15 +159,29 @@
         <section class="page page-deck" data-page="deck">
           <div class="deck-bar">
             <div class="seg" id="deckSeg">
-              <button type="button" data-d="sounds" class="on">Sons</button>
+              <button type="button" data-d="deck" class="on">Stream Deck</button>
+              <button type="button" data-d="sounds">Sons</button>
               <button type="button" data-d="macros">Actions</button>
+              <button type="button" data-d="autos">Auto</button>
             </div>
             <div class="deck-tools">
               <button class="chip-btn" id="deckEdit" type="button">Modifier</button>
               <button class="chip-btn accent" id="deckAdd" type="button"></button>
             </div>
           </div>
-          <div class="deck-sounds" id="deckSounds">
+          <div class="sd" id="deckSD">
+            <div class="sd-bar">
+              <button class="sd-prof" id="sdProfile" type="button" aria-label="Profil"></button>
+              <div class="sd-pages" id="sdPages"></div>
+              <div class="sd-tools">
+                <button class="icon-btn" id="sdCols" type="button" aria-label="Grille" data-ic="grid"></button>
+                <button class="icon-btn" id="sdFull" type="button" aria-label="Plein écran" data-ic="expand"></button>
+              </div>
+            </div>
+            <div class="sd-grid" id="sdGrid"></div>
+            <button class="sd-exit" id="sdExit" type="button" aria-label="Quitter le plein écran" data-ic="shrink"></button>
+          </div>
+          <div class="deck-sounds" id="deckSounds" hidden>
             <div class="panel sb-bar">
               <div class="sb-vol"><span class="fr-ic" id="sbIc"></span><div class="fader" id="faderSb"></div></div>
               <button class="btn sm danger-soft" id="stopAll" type="button"></button>
@@ -168,9 +192,18 @@
               <input class="tts-in" id="ttsIn" maxlength="300" placeholder="Faire parler le PC…" autocomplete="off">
               <button class="tts-go" id="ttsGo" type="button" aria-label="Dire"></button>
             </div>
+            <div class="panel tts">
+              <span class="tts-ic" data-ic="megaphone"></span>
+              <input class="tts-in" id="bnIn" maxlength="120" placeholder="Bandeau à l’écran (incrustation)…" autocomplete="off">
+              <button class="icon-btn bn-off" id="bnOff" type="button" aria-label="Masquer le bandeau" data-ic="eyeOff" hidden></button>
+              <button class="tts-go" id="bnGo" type="button" aria-label="Afficher" data-ic="play"></button>
+            </div>
           </div>
           <div class="deck-macros" id="deckMacros" hidden>
             <div class="pad-grid" id="macros"></div>
+          </div>
+          <div class="deck-autos" id="deckAutos" hidden>
+            <div class="auto-list" id="autos"></div>
           </div>
         </section>
 

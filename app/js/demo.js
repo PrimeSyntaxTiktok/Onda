@@ -15,6 +15,53 @@
     buzzer: ['Buzzer', 'x', 'red'], pop: ['Pop', 'bubble', 'pink'], suspense: ['Suspense', 'moon', 'violet'], cash: ['Caisse', 'coin', 'lime'], heartbeat: ['Battements', 'heart', 'red'], sparkle: ['Magie', 'sparkle', 'blue'],
   };
   const LEN = { applause: 3.6, airhorn: 1.8, drumroll: 4.5, rimshot: 1.8, ding: 2.4, win: 1.6, fail: 2.6, whoosh: 1, countdown: 3.8, buzzer: 1, pop: .3, suspense: 4.6, cash: 1.4, heartbeat: 3.6, sparkle: 1.7 };
+  let uidN = 0;
+  const uid = () => 'd' + (++uidN).toString(36) + Math.random().toString(36).slice(2, 5);
+  function defaultDeck() {
+    const k = (label, icon, color, steps, extra) => Object.assign({ id: uid(), label, icon, color, size: '1', steps, hold: [] }, extra || {});
+    const snd = ['applause', 'airhorn', 'drumroll', 'rimshot', 'ding', 'win', 'fail', 'whoosh', 'countdown'].map(kd => k(BUILTINS[kd][0], BUILTINS[kd][1], BUILTINS[kd][2], [{ t: 'sound', id: 'b-' + kd }]));
+    return { cols: 0, profiles: [
+      { id: 'live', name: 'Live', icon: 'live', pages: [
+        { id: 'main', name: 'Principal', keys: [
+          k('Micro', 'mic', 'aqua', [{ t: 'mic', v: 'toggle' }], { size: 'w' }),
+          k('Coupure', 'shield', 'red', [{ t: 'panic', v: 'toggle' }]),
+          k('Chrono', 'clock', 'red', [{ t: 'live', a: 'toggle' }]),
+          k('Ducking', 'duck', 'blue', [{ t: 'duck', v: 'toggle' }]),
+          k('Lecture', 'play', 'violet', [{ t: 'media', a: 'toggle' }], { hold: [{ t: 'media', a: 'next' }] }),
+          k('Musique +', 'volUp', 'violet', [{ t: 'volStep', target: 'music', d: 0.1 }]),
+          k('Musique −', 'volDown', 'violet', [{ t: 'volStep', target: 'music', d: -0.1 }]),
+          k('Début', 'live', 'red', [{ t: 'scene', id: 'start' }]),
+          k('Discussion', 'talk', 'aqua', [{ t: 'scene', id: 'talk' }]),
+          k('Pause', 'coffee', 'amber', [{ t: 'scene', id: 'pause' }, { t: 'overlay', text: 'Petite pause, je reviens vite !', ms: 0 }]),
+          k('Fin', 'flag', 'violet', [{ t: 'scene', id: 'end' }], { confirm: true }),
+          k('Applaudir', 'clap', 'amber', [{ t: 'sound', id: 'b-applause' }]),
+          k('Merci !', 'gift', 'pink', [{ t: 'sound', id: 'b-win' }, { t: 'counter', id: 'gifts', op: 'inc', n: 1 }, { t: 'tts', text: 'Merci pour le cadeau !' }]),
+          k('Hasard', 'dice', 'lime', [{ t: 'randomSound', ids: [] }]),
+          k('Sons', 'folder', 'pink', [{ t: 'page', id: 'sounds' }]),
+          k('OBS', 'broadcast', 'slate', [{ t: 'page', id: 'obs' }]),
+        ] },
+        { id: 'sounds', name: 'Sons', keys: [k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }])].concat(snd, [k('Stop', 'stop', 'red', [{ t: 'stopSounds' }])]) },
+        { id: 'obs', name: 'OBS', keys: [
+          k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }]),
+          k('Stream', 'broadcast', 'red', [{ t: 'obs', a: 'stream', v: 'toggle' }], { confirm: true }),
+          k('Enregistrer', 'rec', 'red', [{ t: 'obs', a: 'record', v: 'toggle' }]),
+          k('Pause enreg.', 'pause', 'amber', [{ t: 'obs', a: 'recPause', v: 'toggle' }]),
+          k('Jeu', 'game', 'blue', [{ t: 'obs', a: 'scene', name: 'Jeu' }]),
+          k('Caméra', 'cam', 'aqua', [{ t: 'obs', a: 'scene', name: 'Caméra' }]),
+          k('Discussion', 'chat', 'pink', [{ t: 'obs', a: 'scene', name: 'Discussion' }]),
+          k('Capture', 'image', 'aqua', [{ t: 'system', a: 'screenshot' }]),
+        ] },
+      ] },
+      { id: 'gaming', name: 'Gaming', icon: 'game', pages: [{ id: 'g1', name: 'Jeu', keys: [
+        k('Morts', 'skull', 'red', [{ t: 'counter', id: 'deaths', op: 'inc', n: 1 }], { hold: [{ t: 'counter', id: 'deaths', op: 'reset' }] }),
+        k('GG', 'trophy', 'lime', [{ t: 'sound', id: 'b-win' }, { t: 'overlay', text: 'GG !', ms: 4000 }]),
+        k('Raté', 'down', 'slate', [{ t: 'sound', id: 'b-fail' }]),
+        k('Clip', 'film', 'blue', [{ t: 'obs', a: 'replay' }]),
+        k('Discord', 'speakerOff', 'violet', [{ t: 'mute', target: 'app:discord.exe', v: 'toggle' }]),
+        k('Rappel', 'chat', 'pink', [{ t: 'text', text: 'Abonnez-vous ❤' }]),
+      ] }] },
+    ] };
+  }
   const builtin = k => ({ id: 'b-' + k, name: BUILTINS[k][0], icon: BUILTINS[k][1], color: BUILTINS[k][2], builtin: k, vol: 1, loop: false, hotkey: '' });
 
   function start(onMessage) {
@@ -53,6 +100,15 @@
     let timer = { end: null, total: 0, label: '' };
     let soundVol = 0.8, panic = null, solo = null, ducked = null, undo = false;
     const tts = { voice: '', rate: 1, vol: 1 };
+    let deck = defaultDeck();
+    let counters = [{ id: 'gifts', name: 'Cadeaux', v: 37, goal: 50, icon: 'gift', color: 'pink', show: true }, { id: 'deaths', name: 'Morts', v: 3, goal: 0, icon: 'skull', color: 'red', show: true }];
+    let autos = [
+      { id: 'a1', name: 'Rappel abonnement', on: true, trig: { t: 'every', min: 15, liveOnly: true }, steps: [{ t: 'tts', text: 'Pense à t’abonner si le live te plaît !' }, { t: 'overlay', text: 'Abonne-toi si le live te plaît ❤', ms: 8000 }] },
+      { id: 'a2', name: 'Fin du minuteur', on: true, trig: { t: 'timerEnd' }, steps: [{ t: 'sound', id: 'b-ding' }] },
+      { id: 'a3', name: 'Objectif cadeaux', on: true, trig: { t: 'counter', id: 'gifts', at: 50, repeat: false }, steps: [{ t: 'sound', id: 'b-applause' }, { t: 'overlay', text: 'Objectif atteint, merci ! 🎉', ms: 10000 }] },
+    ];
+    let banner = null, bannerT = null;
+    const obs = { on: true, host: '127.0.0.1', port: 4455, hasPass: true, status: 'ok', error: '', scene: 'Caméra', scenes: ['Caméra', 'Jeu', 'Discussion', 'Pause'], streaming: false, recording: false, recPaused: false, replay: true, vcam: false, inputs: ['Micro', 'Son du bureau', 'Discord'], muted: [] };
     const playing = new Map();
     const fades = [];
     const emit = m => setTimeout(() => onMessage(JSON.parse(JSON.stringify(m))), 0);
@@ -61,11 +117,14 @@
       t: 'state', name: 'PC de démo', version: window.ONDA_VERSION, now: Date.now(), engine: 'ok', audio: view(), media, scenes, macros, sounds,
       builtins: Object.entries(BUILTINS).map(([k, b]) => ({ kind: k, name: b[0], icon: b[1], color: b[2] })), playing: [...playing.keys()], player: true,
       voices: [{ name: 'Microsoft Denise', lang: 'fr-FR' }, { name: 'Microsoft Henri', lang: 'fr-FR' }], music, hidden, order, pins,
-      duck: Object.assign({}, duck, { active: !!ducked }), limit, live, timer, soundVol, tts, hotkeys: {}, hotkeyErrors: [], panic: !!panic, solo: solo ? solo.key : null, undo,
+      duck: Object.assign({}, duck, { active: !!ducked }), limit, live, timer, soundVol, tts, hotkeys: {}, hotkeyErrors: [], panic: !!panic, solo: solo ? solo.key : null, undo, counters, autos, banner, obs,
     });
     const find = t => t === 'out' ? st.out : t === 'in' ? st.in : st.apps.find(a => 'app:' + a.key === t);
     emit({ t: 'auth', ok: true, local: false });
     snapshot();
+    const sendDeck = () => emit({ t: 'deck', deck });
+    sendDeck();
+    emit({ t: 'images', images: {} });
     emit({ t: 'icons', icons: { 'tiktok live studio.exe': svgIcon('#111', '#ff3b5c', 'T'), 'spotify.exe': svgIcon('#1db954', '#071', '♫'), 'discord.exe': svgIcon('#5865f2', '#fff', 'D'), 'chrome.exe': svgIcon('#fff', '#4285f4', 'C') } });
     tracks.forEach((t, i) => emit({ t: 'cover', id: 'c' + i, data: coverArt(t[3], t[4]) }));
 
@@ -123,23 +182,72 @@
       if (x.sound) play(x.sound);
       emit({ t: 'scene', id: sc.id }); snapshot();
     }
-    function runMacro(id) {
-      const mc = macros.find(x => x.id === id); if (!mc) return;
-      emit({ t: 'macro', id, running: true });
+    function showBanner(text, ms) { clearTimeout(bannerT); banner = text ? { text, until: ms ? Date.now() + ms : 0 } : null; if (text && ms) bannerT = setTimeout(() => { banner = null; snapshot(); }, ms); snapshot(); }
+    function counterOp(id, op, n) {
+      const c = counters.find(x => x.id === id); if (!c) return;
+      const old = c.v; n = Math.round(Number(n) || 0);
+      if (op === 'inc') c.v += n || 1; else if (op === 'dec') c.v -= n || 1; else if (op === 'reset') c.v = 0; else if (op === 'set') c.v = n;
+      snapshot(); fire('counter', { id, old, v: c.v });
+    }
+    function fire(t, data) {
+      autos.forEach(a => {
+        if (!a.on || a.trig.t !== t) return;
+        if (t === 'counter') { const g = a.trig; if (g.id !== data.id) return; const hit = g.repeat && g.at > 0 ? Math.floor(data.v / g.at) > Math.floor(data.old / g.at) : data.old < g.at && data.v >= g.at; if (!hit) return; }
+        runSteps(a.steps, { t: 'auto', id: a.id });
+      });
+    }
+    function step(s) {
+      const flip = (v, cur) => (v === 'on' ? true : v === 'off' ? false : !cur);
+      const tgts = t => (t === 'music' ? music.map(k => 'app:' + k) : [t]);
+      switch (s.t) {
+        case 'sound': play(s.id); break;
+        case 'randomSound': { const pool = s.ids && s.ids.length ? s.ids : sounds.map(x => x.id); play(pool[Math.floor(Math.random() * pool.length)]); break; }
+        case 'stopSounds': stopAll(); break;
+        case 'scene': { const sc = scenes.find(x => x.id === s.id); if (sc) applyScene(sc); break; }
+        case 'tts': emit({ t: 'toast', kind: 'ok', text: '🔊 « ' + s.text + ' »' }); break;
+        case 'keys': emit({ t: 'toast', kind: 'ok', text: 'Touches envoyées : ' + s.combo }); break;
+        case 'text': emit({ t: 'toast', kind: 'ok', text: 'Texte écrit sur le PC' }); break;
+        case 'open': case 'url': emit({ t: 'toast', kind: 'ok', text: 'Ouvert sur le PC : ' + (s.path || s.url) }); break;
+        case 'http': emit({ t: 'toast', kind: 'ok', text: 'Requête ' + s.method + ' envoyée' }); break;
+        case 'system': emit({ t: 'toast', kind: 'ok', text: 'Windows : ' + s.a }); break;
+        case 'mic': st.in.mute = s.v === 'off' ? true : s.v === 'on' ? false : !st.in.mute; snapshot(); break;
+        case 'mute': tgts(s.target).forEach(t => { const o = find(t); if (o) o.mute = flip(s.v, o.mute); }); snapshot(); break;
+        case 'vol': tgts(s.target).forEach(t => { const o = find(t); if (o) fades.push({ target: t, from: o.vol, to: s.v, t0: Date.now(), ms: s.ms || 1 }); }); break;
+        case 'volStep': tgts(s.target).forEach(t => { const o = find(t); if (o) o.vol = Math.max(0, Math.min(1, o.vol + s.d)); }); snapshot(); break;
+        case 'media': send({ t: 'media', a: s.a }); break;
+        case 'live': if (s.a === 'start' || (s.a === 'toggle' && !live.start)) send({ t: 'live.start' }); else send({ t: 'live.stop' }); break;
+        case 'panic': send({ t: 'panic', v: flip(s.v, !!panic) }); break;
+        case 'duck': duck.on = flip(s.v, duck.on); snapshot(); break;
+        case 'undo': undo = false; snapshot(); break;
+        case 'counter': counterOp(s.id, s.op, s.n); break;
+        case 'overlay': showBanner(s.text, s.ms); break;
+        case 'timer': if (s.a === 'cancel') send({ t: 'timer.cancel' }); else send({ t: 'timer.start', sec: s.sec, label: s.label }); break;
+        case 'macro': runMacro(s.id); break;
+        case 'device': send({ t: 'default', id: s.id }); break;
+        case 'obs': {
+          if (s.a === 'scene') obs.scene = s.name;
+          if (s.a === 'stream') obs.streaming = flip(s.v, obs.streaming);
+          if (s.a === 'record') { obs.recording = flip(s.v, obs.recording); if (!obs.recording) obs.recPaused = false; }
+          if (s.a === 'recPause' && obs.recording) obs.recPaused = flip(s.v, obs.recPaused);
+          if (s.a === 'vcam') obs.vcam = flip(s.v, obs.vcam);
+          if (s.a === 'replay') emit({ t: 'toast', kind: 'ok', text: 'Replay OBS enregistré' });
+          if (s.a === 'mute') { const m = obs.muted.includes(s.name); obs.muted = m ? obs.muted.filter(x => x !== s.name) : obs.muted.concat(s.name); }
+          snapshot(); break;
+        }
+      }
+    }
+    function runSteps(steps, ev) {
+      if (ev) emit(Object.assign({ running: true }, ev));
       let delay = 0;
-      mc.steps.forEach(s => {
+      (steps || []).forEach(s => {
         if (s.t === 'wait') { delay += s.ms; return; }
-        setTimeout(() => {
-          if (s.t === 'sound') play(s.id);
-          if (s.t === 'scene') { const sc = scenes.find(x => x.id === s.id); if (sc) applyScene(sc); }
-          if (s.t === 'tts') emit({ t: 'toast', kind: 'ok', text: '🔊 « ' + s.text + ' »' });
-          if (s.t === 'keys') emit({ t: 'toast', kind: 'ok', text: 'Touches envoyées' });
-          if (s.t === 'mic') { st.in.mute = s.v === 'off' ? true : s.v === 'on' ? false : !st.in.mute; snapshot(); }
-        }, delay);
+        setTimeout(() => step(s), delay);
         delay += 60;
       });
-      setTimeout(() => emit({ t: 'macro', id, running: false }), delay + 300);
+      if (ev) setTimeout(() => emit(Object.assign({ running: false }, ev)), delay + 300);
     }
+    const findKey = id => { for (const p of deck.profiles) for (const g of p.pages) for (const k of g.keys) if (k.id === id) return k; return null; };
+    function runMacro(id) { const mc = macros.find(x => x.id === id); if (mc) runSteps(mc.steps, { t: 'macro', id }); }
     function send(m) {
       const o = find(m.target);
       switch (m.t) {
@@ -192,13 +300,30 @@
         }
         case 'duck': ['on', 'amount', 'threshold', 'release'].forEach(k => { if (m[k] != null) duck[k] = m[k]; }); snapshot(); break;
         case 'limit': limit.out = m.out; if (st.out.vol > limit.out) st.out.vol = limit.out; snapshot(); break;
-        case 'live.start': if (!live.start) live.start = Date.now(); snapshot(); break;
+        case 'live.start': if (!live.start) { live.start = Date.now(); fire('liveStart'); } snapshot(); break;
         case 'live.stop': if (live.start) { live.last = Date.now() - live.start; live.start = null; } snapshot(); break;
-        case 'timer.start': timer = { end: Date.now() + m.sec * 1000, total: m.sec * 1000, label: m.label || '' }; clearTimeout(timer._t); setTimeout(() => { if (timer.end && timer.end <= Date.now() + 50) { timer = { end: null }; emit({ t: 'alarm', text: 'Minuteur terminé' }); snapshot(); } }, m.sec * 1000); snapshot(); break;
+        case 'timer.start': timer = { end: Date.now() + m.sec * 1000, total: m.sec * 1000, label: m.label || '' }; setTimeout(() => { if (timer.end && timer.end <= Date.now() + 50) { timer = { end: null }; emit({ t: 'alarm', text: 'Minuteur terminé' }); fire('timerEnd'); snapshot(); } }, m.sec * 1000); snapshot(); break;
         case 'timer.cancel': timer = { end: null, total: 0, label: '' }; snapshot(); break;
         case 'music.toggle': music = music.includes(m.key) ? music.filter(k => k !== m.key) : music.concat(m.key); snapshot(); break;
         case 'app.hide': hidden = m.hidden ? hidden.concat(m.key) : hidden.filter(k => k !== m.key); snapshot(); break;
         case 'app.order': order = m.order; snapshot(); break;
+        case 'deck.set': deck = JSON.parse(JSON.stringify(m.deck)); sendDeck(); break;
+        case 'deck.reset': deck = defaultDeck(); sendDeck(); break;
+        case 'key.run': { const k = findKey(m.id); if (k) runSteps((m.hold ? k.hold : k.steps).filter(s => s.t !== 'page' && s.t !== 'profile'), { t: 'key', id: k.id }); break; }
+        case 'steps.run': runSteps(m.steps); break;
+        case 'counter.save': { const i = counters.findIndex(x => x.id === m.counter.id); if (i >= 0) counters[i] = m.counter; else counters.push(m.counter); snapshot(); break; }
+        case 'counter.delete': counters = counters.filter(x => x.id !== m.id); snapshot(); break;
+        case 'counter.op': counterOp(m.id, m.op, m.n); break;
+        case 'auto.save': { const a = JSON.parse(JSON.stringify(m.auto)); if (!a.id) a.id = uid(); const i = autos.findIndex(x => x.id === a.id); if (i >= 0) autos[i] = a; else autos.push(a); snapshot(); break; }
+        case 'auto.delete': autos = autos.filter(x => x.id !== m.id); snapshot(); break;
+        case 'auto.toggle': { const a = autos.find(x => x.id === m.id); if (a) a.on = !!m.on; snapshot(); break; }
+        case 'auto.run': { const a = autos.find(x => x.id === m.id); if (a) runSteps(a.steps, { t: 'auto', id: a.id }); break; }
+        case 'banner.show': showBanner(m.text, m.ms); break;
+        case 'banner.hide': showBanner('', 0); break;
+        case 'obs.set': ['on', 'host', 'port'].forEach(k => { if (m[k] != null) obs[k] = m[k]; }); if (m.pass) obs.hasPass = true; obs.status = obs.on ? 'ok' : 'off'; snapshot(); break;
+        case 'obs.action': step(Object.assign({ t: 'obs' }, m.step)); break;
+        case 'config.export': emit({ t: 'export', data: { app: 'onda', format: 1, version: window.ONDA_VERSION, exported: new Date().toISOString(), cfg: { deck, counters, autos, scenes, macros } } }); break;
+        case 'config.import': { const c = m.data && m.data.cfg; if (c && c.deck) { deck = c.deck; sendDeck(); } if (c && c.counters) counters = c.counters; if (c && c.autos) autos = c.autos; snapshot(); emit({ t: 'toast', kind: 'ok', text: 'Configuration importée' }); break; }
       }
       return true;
     }

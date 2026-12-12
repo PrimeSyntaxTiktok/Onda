@@ -1,5 +1,5 @@
 // Onda — processus principal Electron (Windows) : fenêtre, zone de notification, agent audio local et mises à jour.
-const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, Tray, nativeImage, nativeTheme, globalShortcut, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, Tray, nativeImage, nativeTheme, globalShortcut, session, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -133,7 +133,11 @@ function enginePath() {
 }
 let agentError = null;
 function startAgent() {
-  agent = new Agent({ appDir: APP_DIR, dataDir: app.getPath('userData'), enginePath: enginePath(), version: VERSION, port: process.env.ONDA_PORT });
+  agent = new Agent({ appDir: APP_DIR, dataDir: app.getPath('userData'), enginePath: enginePath(), version: VERSION, port: process.env.ONDA_PORT, host: {
+    openPath: p => shell.openPath(p),
+    openUrl: u => shell.openExternal(u),
+    clipboard: { read: () => clipboard.readText(), write: t => clipboard.writeText(t) },
+  } });
   agent.on('log', m => { if (!app.isPackaged) console.log('[onda]', m); });
   agent.on('clients', () => updateTray());
   agent.on('changed', () => updateTray());

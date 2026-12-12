@@ -12,7 +12,7 @@
   body.bottom { justify-content: flex-end; min-height: 100vh; }
   body.right { align-items: flex-end; }
   .card { position: relative; display: flex; align-items: center; gap: 16px; padding: 14px 22px 14px 14px; border-radius: 22px; background: rgba(12, 15, 23, .78); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); backdrop-filter: blur(18px); overflow: hidden; transition: opacity .5s, transform .5s cubic-bezier(.2, .8, .2, 1); }
-  .card.hide { opacity: 0; transform: translateY(12px) scale(.98); }
+  .card.hide { opacity: 0; transform: translateY(12px) scale(.98); position: absolute; visibility: hidden; pointer-events: none; }
   .np { width: 420px; max-width: calc(100vw - 48px); }
   .np::before { content: ''; position: absolute; inset: -30px; background: var(--cover) center / cover; filter: blur(34px) saturate(1.5); opacity: .35; z-index: -1; }
   .cover { width: 72px; height: 72px; border-radius: 14px; flex: none; background: linear-gradient(135deg, var(--a1), var(--a2)) center / cover; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); display: grid; place-items: center; }
@@ -46,6 +46,29 @@
   .mini .artist { font-size: 12px; }
   .mini .np-k, .mini .bar { display: none; }
   .mini .clock span { font-size: 20px; }
+  .banner { max-width: min(760px, calc(100vw - 48px)); padding: 14px 24px 14px 16px; gap: 14px; background: linear-gradient(120deg, rgba(var(--a1-rgb, 45, 226, 197), .22), rgba(59, 140, 255, .18)), rgba(12, 15, 23, .82); border-color: rgba(255, 255, 255, .16); }
+  .banner .bi { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, var(--a1), var(--a2)); box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
+  .banner .bi svg { width: 22px; height: 22px; }
+  .banner span { font-size: 21px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+  .banner.pop { animation: pop .6s cubic-bezier(.2, .9, .3, 1.3); }
+  @keyframes pop { 0% { transform: translateY(16px) scale(.94); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .ctrs { display: flex; flex-direction: column; gap: 10px; }
+  body.right .ctrs { align-items: flex-end; }
+  .ctr { min-width: 240px; padding: 10px 18px 10px 12px; gap: 12px; }
+  .ctr .ci { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--c); color: #0a0c12; font-weight: 900; font-size: 15px; }
+  .ctr .ct { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ctr .cn { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .ctr .cn b { font-size: 14px; font-weight: 800; color: rgba(255, 255, 255, .8); }
+  .ctr .cn span { font-size: 22px; font-weight: 850; font-variant-numeric: tabular-nums; }
+  .ctr .cn small { font-size: 13px; color: rgba(255, 255, 255, .55); font-weight: 700; }
+  .ctr .cb { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+  .ctr .cb i { display: block; height: 100%; background: var(--c); border-radius: 3px; box-shadow: 0 0 12px var(--c); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+  .ctr.bump { animation: bump .45s ease-out; }
+  @keyframes bump { 40% { transform: scale(1.05); } }
+  .rec { gap: 10px; padding: 10px 18px 10px 14px; }
+  .rec b { font-size: 14px; font-weight: 800; letter-spacing: .12em; }
+  .mini .banner span { font-size: 16px; }
+  .mini .ctr { min-width: 200px; }
   .msg { font-size: 13px; color: rgba(255, 255, 255, .7); padding: 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, .55); }
 </style>
 </head>
@@ -62,6 +85,9 @@
   <div class="card clock hide" id="clock"><span class="dot"></span><b>LIVE</b><span id="clockT">00:00</span></div>
   <div class="card clock timer hide" id="timer"><span class="dot"></span><b id="timerL">MINUTEUR</b><span id="timerT">00:00</span></div>
   <div class="card mute hide" id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20M18.9 13a7 7 0 0 0 .1-1v-2M5 10v2a7 7 0 0 0 12 5M15 9.3V5a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 5.1 2.1M12 19v3"/></svg><b>Micro coupé</b></div>
+  <div class="card rec hide" id="rec"><span class="dot"></span><b>REC</b></div>
+  <div class="card banner hide" id="banner"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="#0a0c12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span><span id="bannerT"></span></div>
+  <div class="ctrs" id="ctrs"></div>
   <div class="msg" id="msg" hidden></div>
 <script>
 (function () {
@@ -74,7 +100,7 @@
   if (q.get('accent')) document.documentElement.style.setProperty('--a1', '#' + q.get('accent').replace(/[^0-9a-f]/gi, ''));
   const $ = id => document.getElementById(id);
   const covers = {};
-  let S = null, offset = 0;
+  let S = null, offset = 0, lastBanner = null, lastV = {};
   const fmt = ms => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0'); };
   const now = () => Date.now() + offset;
   function session() { const m = S && S.media; if (!m || !m.sessions) return null; return m.sessions.find(s => s.app === m.current) || m.sessions[0] || null; }
@@ -94,6 +120,31 @@
       np.style.setProperty('--cover', c ? `url("${c}")` : 'none');
     }
     $('mute').classList.toggle('hide', !(show('mic') && S && S.audio && S.audio.in && S.audio.in.mute));
+    $('rec').classList.toggle('hide', !(only.includes('rec') && S && S.obs && S.obs.recording));
+    const b = S && S.banner, bn = $('banner');
+    const btxt = b && show('banner') ? b.text : '';
+    if (btxt !== lastBanner) {
+      lastBanner = btxt;
+      if (btxt) { $('bannerT').textContent = btxt; bn.classList.remove('hide', 'pop'); void bn.offsetWidth; bn.classList.add('pop'); }
+      else bn.classList.add('hide');
+    }
+    const box = $('ctrs'), list = show('counters') && S && S.counters ? S.counters : [];
+    const COL = { aqua: '#2de2c5', blue: '#4f8bff', violet: '#9b7bff', pink: '#ff5fa8', red: '#ff4d6a', amber: '#ffb547', lime: '#9be15d', slate: '#8b93a8' };
+    const sig = JSON.stringify(list.map(c => [c.id, c.name, c.goal, c.color]));
+    if (box._sig !== sig) {
+      box._sig = sig; lastV = {};
+      box.innerHTML = list.map(c => `<div class="card ctr" data-id="${c.id}" style="--c:${COL[c.color] || COL.aqua}"><span class="ci">#</span><div class="ct"><div class="cn"><b></b><span><em></em>${c.goal ? '<small></small>' : ''}</span></div>${c.goal ? '<div class="cb"><i></i></div>' : ''}</div></div>`).join('');
+      list.forEach(c => { const el = box.querySelector(`[data-id="${c.id}"]`); el.querySelector('b').textContent = c.name; el.querySelector('.ci').textContent = (c.name || '#').trim().charAt(0).toUpperCase(); });
+    }
+    list.forEach(c => {
+      const el = box.querySelector(`[data-id="${CSS.escape(c.id)}"]`); if (!el) return;
+      el.querySelector('em').textContent = c.v;
+      el.querySelector('em').style.fontStyle = 'normal';
+      const sm = el.querySelector('small'); if (sm) sm.textContent = ' / ' + c.goal;
+      const bar = el.querySelector('.cb i'); if (bar) bar.style.width = Math.min(100, Math.max(0, c.v / c.goal * 100)) + '%';
+      if (lastV[c.id] !== undefined && lastV[c.id] !== c.v) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+      lastV[c.id] = c.v;
+    });
     tick();
   }
   function tick() {
@@ -121,7 +172,8 @@
   if (q.has('demo') || location.protocol === 'file:') {
     const t0 = Date.now();
     onMessage({ t: 'cover', id: 'c', data: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ff7a59"/><stop offset="1" stop-color="#6d5dfc"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/></svg>') });
-    onMessage({ t: 'state', now: Date.now(), media: { current: 'a', at: t0, sessions: [{ app: 'a', title: 'Nuit d’été', artist: 'Lofi Café', status: 'playing', cover: 'c', pos: 42, dur: 184 }] }, live: { start: t0 - 1397000 }, timer: { end: t0 + 300000, label: 'Pause' }, audio: { in: { mute: false } } });
+    onMessage({ t: 'state', now: Date.now(), media: { current: 'a', at: t0, sessions: [{ app: 'a', title: 'Nuit d’été', artist: 'Lofi Café', status: 'playing', cover: 'c', pos: 42, dur: 184 }] }, live: { start: t0 - 1397000 }, timer: { end: t0 + 300000, label: 'Pause' }, audio: { in: { mute: false } }, banner: { text: 'Abonne-toi si le live te plaît ❤' }, counters: [{ id: 'g', name: 'Cadeaux', v: 37, goal: 50, color: 'pink' }, { id: 'd', name: 'Morts', v: 3, goal: 0, color: 'red' }], obs: { recording: true } });
+    let n = 37; setInterval(() => { n = n >= 50 ? 37 : n + 1; onMessage({ t: 'state', counters: [{ id: 'g', name: 'Cadeaux', v: n, goal: 50, color: 'pink' }, { id: 'd', name: 'Morts', v: 3, goal: 0, color: 'red' }] }); }, 2500);
     return;
   }
   let delay = 1000;

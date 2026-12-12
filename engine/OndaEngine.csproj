@@ -7,7 +7,7 @@
     <RootNamespace>Onda.Engine</RootNamespace>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>Onda</Product>
     <Company>PrimeSyntax</Company>
     <Copyright>© PrimeSyntax</Copyright>
