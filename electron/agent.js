@@ -11,6 +11,7 @@ const { EventEmitter } = require('events');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { Obs, OBS_ACTS } = require('./obs');
+const { TikTok, TIKTOK_ACTS } = require('./tiktok');
 
 const DEFAULT_PORT = 47800;
 const MUSIC_APPS = ['spotify.exe', 'deezer.exe', 'applemusic.exe', 'tidal.exe', 'itunes.exe', 'amazon music.exe', 'vlc.exe', 'foobar2000.exe', 'musicbee.exe', 'aimp.exe', 'youtube music.exe', 'youtube music desktop app.exe', 'qobuz.exe', 'winamp.exe'];
@@ -41,11 +42,31 @@ const BUILTINS = {
 const DEFAULT_SOUNDS = ['applause', 'airhorn', 'drumroll', 'rimshot', 'ding', 'win', 'fail', 'whoosh', 'countdown'];
 const COLORS = ['aqua', 'blue', 'violet', 'pink', 'red', 'amber', 'lime', 'slate'];
 const STEP_TYPES = ['keys', 'wait', 'scene', 'sound', 'stopSounds', 'mic', 'media', 'tts', 'live', 'vol', 'panic', 'duck',
-  'macro', 'mute', 'volStep', 'device', 'open', 'url', 'text', 'http', 'counter', 'overlay', 'timer', 'obs', 'system', 'randomSound', 'undo', 'page', 'profile'];
+  'macro', 'mute', 'volStep', 'device', 'open', 'url', 'text', 'http', 'counter', 'overlay', 'timer', 'obs', 'system', 'randomSound', 'undo', 'page', 'profile', 'tiktok'];
 const TRIGGERS = ['liveStart', 'liveStop', 'timerEnd', 'every', 'clock', 'counter', 'scene', 'panic', 'micMute', 'micOpen', 'obsScene', 'obsStream', 'obsStreamStop'];
 const KEY_SIZES = ['1', 'w', 't', 'b'];
 const onoff = v => (['on', 'off', 'toggle'].includes(v) ? v : 'toggle');
 const idOf = v => (/^[A-Za-z0-9_-]{1,16}$/.test(String(v || '')) ? String(v) : null);
+
+// Page « TikTok » : fonctions de LIVE Studio déclenchées par ses raccourcis
+function tiktokPage(k) {
+  return { id: 'tiktok', name: 'TikTok', keys: [
+    k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }]),
+    k('Démarrer le LIVE', 'live', 'red', [{ t: 'tiktok', a: 'start' }], { confirm: true }),
+    k('Arrêter le LIVE', 'flag', 'violet', [{ t: 'tiktok', a: 'stop' }], { confirm: true }),
+    k('Scène 1', 'layers', 'aqua', [{ t: 'tiktok', a: 'scene', i: 0 }]),
+    k('Scène 2', 'layers', 'blue', [{ t: 'tiktok', a: 'scene', i: 1 }]),
+    k('Temps fort', 'star', 'amber', [{ t: 'tiktok', a: 'highlight' }]),
+    k('Saluer', 'wave', 'pink', [{ t: 'tiktok', a: 'wave' }]),
+    k('Sondage', 'chat', 'lime', [{ t: 'tiktok', a: 'pollQuick' }], { hold: [{ t: 'tiktok', a: 'pollText' }] }),
+    k('Chat', 'bubble', 'blue', [{ t: 'tiktok', a: 'chat' }]),
+    k('Caméra', 'cam', 'aqua', [{ t: 'tiktok', a: 'camera' }]),
+    k('Devinette', 'dice', 'violet', [{ t: 'tiktok', a: 'guessQuick' }], { hold: [{ t: 'tiktok', a: 'guess' }] }),
+    k('Coffre', 'gift', 'amber', [{ t: 'tiktok', a: 'treasure' }]),
+    k('Enregistrer', 'rec', 'red', [{ t: 'tiktok', a: 'record' }]),
+    k('Galerie', 'film', 'slate', [{ t: 'tiktok', a: 'gallery' }]),
+  ] };
+}
 
 // Deck par défaut : un profil « Live » avec trois pages prêtes à l'emploi
 function defaultDeck() {
@@ -72,19 +93,10 @@ function defaultDeck() {
           k('Merci !', 'gift', 'pink', [{ t: 'sound', id: 'b-win' }, { t: 'counter', id: 'gifts', op: 'inc', n: 1 }, { t: 'tts', text: 'Merci pour le cadeau !' }]),
           k('Hasard', 'dice', 'lime', [{ t: 'randomSound', ids: [] }]),
           k('Sons', 'folder', 'pink', [{ t: 'page', id: 'sounds' }]),
-          k('OBS', 'broadcast', 'slate', [{ t: 'page', id: 'obs' }]),
+          k('TikTok', 'live', 'pink', [{ t: 'page', id: 'tiktok' }]),
         ] },
         { id: 'sounds', name: 'Sons', keys: [k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }])].concat(sounds, [k('Stop', 'stop', 'red', [{ t: 'stopSounds' }])]) },
-        { id: 'obs', name: 'OBS', keys: [
-          k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }]),
-          k('Stream', 'broadcast', 'red', [{ t: 'obs', a: 'stream', v: 'toggle' }], { confirm: true }),
-          k('Enregistrer', 'rec', 'red', [{ t: 'obs', a: 'record', v: 'toggle' }]),
-          k('Pause enreg.', 'pause', 'amber', [{ t: 'obs', a: 'recPause', v: 'toggle' }]),
-          k('Replay', 'film', 'blue', [{ t: 'obs', a: 'replay' }]),
-          k('Caméra virt.', 'cam', 'blue', [{ t: 'obs', a: 'vcam', v: 'toggle' }]),
-          k('Capture', 'image', 'aqua', [{ t: 'system', a: 'screenshot' }]),
-          k('Verrouiller', 'lock', 'slate', [{ t: 'system', a: 'lock' }], { confirm: true }),
-        ] },
+        tiktokPage(k),
       ],
     }],
   };
@@ -149,6 +161,7 @@ class Agent extends EventEmitter {
     this.lastMic = null;
     this.host = opts.host || {};
     this.started = Date.now();
+    this.tiktok = new TikTok();
     this.obs = new Obs();
     this.obs.on('change', () => this.push());
     this.obs.on('scene', name => this.fire('obsScene', { name }));
@@ -192,8 +205,12 @@ class Agent extends EventEmitter {
         { id: 'a2', name: 'Fin du minuteur', on: true, trig: { t: 'timerEnd' }, steps: [{ t: 'sound', id: 'b-ding' }] },
       ],
       obs: obj(c.obs, { on: false, host: '127.0.0.1', port: 4455, pass: '' }),
+      tiktok: obj(c.tiktok, { keys: {} }),
     };
+    if (!this.cfg.tiktok.keys || typeof this.cfg.tiktok.keys !== 'object' || Array.isArray(this.cfg.tiktok.keys)) this.cfg.tiktok.keys = {};
     this.cfg.deck = c.deck ? this.cleanDeck(c.deck) : defaultDeck();
+    if (c.deck && !(c.deckV >= 2) && !this.cfg.obs.on) this.migrateDeck(this.cfg.deck);
+    this.cfg.deckV = 2;
     this.cfg.counters = this.cfg.counters.slice(0, 24).map(x => this.cleanCounter(x));
     this.cfg.autos = this.cfg.autos.slice(0, 40).map(x => this.cleanAuto(x));
     this.gcImages();
@@ -216,7 +233,43 @@ class Agent extends EventEmitter {
     } catch (e) { this.emit('log', 'sauvegarde impossible : ' + e.message); }
   }
 
+  // 1.2.1 : la page OBS du deck par défaut devient la page TikTok LIVE Studio
+  migrateDeck(deck) {
+    const p = deck.profiles.find(x => x.id === 'live');
+    if (!p) return;
+    const i = p.pages.findIndex(g => g.id === 'obs');
+    if (i < 0 || p.pages.some(g => g.id === 'tiktok')) return;
+    const onlyObs = p.pages[i].keys.every(k => (k.steps || []).every(s => ['obs', 'system', 'page'].includes(s.t)));
+    if (!onlyObs) return;
+    const mk = (label, icon, color, steps, extra) => Object.assign({ id: uid(5), label, icon, color, size: '1', steps, hold: [] }, extra || {});
+    const ids = new Set();
+    deck.profiles.forEach(x => x.pages.forEach(g => g.keys.forEach(k => ids.add(k.id))));
+    const page = tiktokPage(mk);
+    page.keys.forEach(k => { while (ids.has(k.id)) k.id = uid(5); ids.add(k.id); });
+    p.pages[i] = page;
+    p.pages.forEach(g => g.keys.forEach(k => {
+      if ((k.steps || []).length === 1 && k.steps[0].t === 'page' && k.steps[0].id === 'obs') { k.steps[0].id = 'tiktok'; k.label = 'TikTok'; k.icon = 'live'; k.color = 'pink'; }
+    }));
+  }
+
   newCode() { return String(crypto.randomInt(0, 1000000)).padStart(6, '0'); }
+
+  /* ───────── TikTok LIVE Studio ───────── */
+
+  tiktokStep(s) {
+    if (this.tiktok.refresh(true)) this.push();
+    const combo = this.tiktok.comboFor(s, this.cfg.tiktok.keys);
+    if (!combo) {
+      const v = this.tiktok.view(this.cfg.tiktok.keys);
+      const sug = s.a === 'scene' ? ((v.scenes.find(x => x.name === (this.tiktok.findScene(s) || {}).key) || {}).suggest) : v.suggest[s.a];
+      const text = !this.tiktok.data.found ? 'TikTok LIVE Studio introuvable sur ce PC'
+        : s.a === 'scene' && !this.tiktok.findScene(s) ? 'Scène LIVE Studio introuvable'
+        : 'Donne un raccourci à « ' + this.tiktok.label(s) + ' » dans LIVE Studio' + (sug ? ' (ex. ' + sug.replace(/\+/g, ' + ') + ')' : '');
+      this.broadcast({ t: 'toast', kind: 'error', text });
+      return;
+    }
+    this.send({ c: 'keys', combo });
+  }
 
   /* ───────── Démarrage ───────── */
 
@@ -224,9 +277,12 @@ class Agent extends EventEmitter {
     this.obs.configure(this.cfg.obs);
     clearInterval(this.autoTick);
     this.autoTick = setInterval(() => this.tickAutos(), 10000);
+    this.tiktok.refresh(true);
+    clearInterval(this.ttTick);
+    this.ttTick = setInterval(() => { if (this.tiktok.refresh()) this.push(); }, 5000);
     if (!this.engineLaunched) { this.engineLaunched = true; this.startEngine(); this.emitHotkeys(); }
     this.server = http.createServer((req, res) => this.http(req, res));
-    this.wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+    this.wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
     this.server.on('upgrade', (req, sock, head) => {
       if (new URL(req.url, 'http://x').pathname !== '/ws') { sock.destroy(); return; }
       this.wss.handleUpgrade(req, sock, head, ws => this.connect(ws, req));
@@ -243,6 +299,7 @@ class Agent extends EventEmitter {
   stop() {
     this.obs.stop();
     clearInterval(this.autoTick);
+    clearInterval(this.ttTick);
     this.stopping = true;
     for (const c of this.clients) { try { c.ws.close(); } catch (e) { /* déjà fermé */ } }
     try { this.server && this.server.close(); } catch (e) { /* déjà fermé */ }
@@ -421,6 +478,7 @@ class Agent extends EventEmitter {
       autos: c.autos,
       banner: this.banner,
       obs: Object.assign({}, this.obs.state, { on: c.obs.on, host: c.obs.host, port: c.obs.port, hasPass: !!c.obs.pass }),
+      tiktok: this.tiktok.view(c.tiktok.keys),
       hotkeys: c.hotkeys,
       hotkeyErrors: this.hotkeyErrors,
       panic: !!this.panic,
@@ -806,6 +864,7 @@ class Agent extends EventEmitter {
       if (s.t === 'overlay') { o.text = str(s.text, 120); o.ms = clamp(s.ms, 0, 3600000, 5000); }
       if (s.t === 'timer') { o.a = s.a === 'cancel' ? 'cancel' : 'start'; o.sec = clamp(s.sec, 5, 6 * 3600, 300); o.label = str(s.label, 40); }
       if (s.t === 'obs') { o.a = OBS_ACTS.includes(s.a) ? s.a : 'scene'; o.name = str(s.name, 100); o.scene = str(s.scene, 100); o.v = onoff(s.v); }
+      if (s.t === 'tiktok') { o.a = s.a === 'scene' || TIKTOK_ACTS.some(x => x[0] === s.a) ? s.a : 'highlight'; if (o.a === 'scene') { o.scene = str(s.scene, 60); if (Number.isInteger(s.i)) o.i = Math.round(clamp(s.i, 0, 39, 0)); } }
       if (s.t === 'system') o.a = ['lock', 'screenshot', 'snip', 'desktop', 'taskmgr', 'calc', 'explorer'].includes(s.a) ? s.a : 'screenshot';
       if (s.t === 'randomSound') o.ids = (Array.isArray(s.ids) ? s.ids : []).slice(0, 60).map(x => str(x, 40)).filter(Boolean);
       if (s.t === 'page' || s.t === 'profile') { o.id = str(s.id, 16); if (!o.id) continue; }
@@ -889,6 +948,7 @@ class Agent extends EventEmitter {
       case 'timer': if (s.a === 'cancel') this.cancelTimer(); else this.startTimer(s.sec, s.label); break;
       case 'obs': this.obs.action(s).catch(e => this.broadcast({ t: 'toast', kind: 'error', text: 'OBS : ' + e.message })); break;
       case 'system': this.system(s.a); break;
+      case 'tiktok': this.tiktokStep(s); break;
       case 'randomSound': {
         const ids = this.cfg.sounds.map(x => x.id);
         const pool = s.ids && s.ids.length ? s.ids.filter(id => ids.includes(id)) : ids;
@@ -1324,6 +1384,15 @@ class Agent extends EventEmitter {
       }
       case 'obs.action': { const st = this.cleanSteps([Object.assign({}, m.step, { t: 'obs' })])[0]; if (st) this.step(st); break; }
       case 'obs.refresh': this.obs.refresh(); break;
+      case 'tiktok.refresh': this.tiktok.refresh(true); this.push(); break;
+      case 'tiktok.key': {
+        const id = str(m.id, 80), combo = str(m.combo, 60).toLowerCase().replace(/\s/g, '');
+        if (!id || !(TIKTOK_ACTS.some(x => x[0] === id) || id.startsWith('scene:'))) break;
+        if (combo && !/^[a-z0-9]+(\+[a-z0-9]+){0,4}$/.test(combo)) break;
+        if (combo) this.cfg.tiktok.keys[id] = combo; else delete this.cfg.tiktok.keys[id];
+        this.save(); this.push();
+        break;
+      }
       // Sauvegarde
       case 'config.export': c.send({ t: 'export', data: this.exportData() }); break;
       case 'config.import':

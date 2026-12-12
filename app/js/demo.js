@@ -38,25 +38,31 @@
           k('Merci !', 'gift', 'pink', [{ t: 'sound', id: 'b-win' }, { t: 'counter', id: 'gifts', op: 'inc', n: 1 }, { t: 'tts', text: 'Merci pour le cadeau !' }]),
           k('Hasard', 'dice', 'lime', [{ t: 'randomSound', ids: [] }]),
           k('Sons', 'folder', 'pink', [{ t: 'page', id: 'sounds' }]),
-          k('OBS', 'broadcast', 'slate', [{ t: 'page', id: 'obs' }]),
+          k('TikTok', 'live', 'pink', [{ t: 'page', id: 'tiktok' }]),
         ] },
         { id: 'sounds', name: 'Sons', keys: [k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }])].concat(snd, [k('Stop', 'stop', 'red', [{ t: 'stopSounds' }])]) },
-        { id: 'obs', name: 'OBS', keys: [
+        { id: 'tiktok', name: 'TikTok', keys: [
           k('Retour', 'back', 'slate', [{ t: 'page', id: 'back' }]),
-          k('Stream', 'broadcast', 'red', [{ t: 'obs', a: 'stream', v: 'toggle' }], { confirm: true }),
-          k('Enregistrer', 'rec', 'red', [{ t: 'obs', a: 'record', v: 'toggle' }]),
-          k('Pause enreg.', 'pause', 'amber', [{ t: 'obs', a: 'recPause', v: 'toggle' }]),
-          k('Jeu', 'game', 'blue', [{ t: 'obs', a: 'scene', name: 'Jeu' }]),
-          k('Caméra', 'cam', 'aqua', [{ t: 'obs', a: 'scene', name: 'Caméra' }]),
-          k('Discussion', 'chat', 'pink', [{ t: 'obs', a: 'scene', name: 'Discussion' }]),
-          k('Capture', 'image', 'aqua', [{ t: 'system', a: 'screenshot' }]),
+          k('Démarrer le LIVE', 'live', 'red', [{ t: 'tiktok', a: 'start' }], { confirm: true }),
+          k('Arrêter le LIVE', 'flag', 'violet', [{ t: 'tiktok', a: 'stop' }], { confirm: true }),
+          k('Scène 1', 'layers', 'aqua', [{ t: 'tiktok', a: 'scene', i: 0 }]),
+          k('Scène 2', 'layers', 'blue', [{ t: 'tiktok', a: 'scene', i: 1 }]),
+          k('Temps fort', 'star', 'amber', [{ t: 'tiktok', a: 'highlight' }]),
+          k('Saluer', 'wave', 'pink', [{ t: 'tiktok', a: 'wave' }]),
+          k('Sondage', 'chat', 'lime', [{ t: 'tiktok', a: 'pollQuick' }], { hold: [{ t: 'tiktok', a: 'pollText' }] }),
+          k('Chat', 'bubble', 'blue', [{ t: 'tiktok', a: 'chat' }]),
+          k('Caméra', 'cam', 'aqua', [{ t: 'tiktok', a: 'camera' }]),
+          k('Devinette', 'dice', 'violet', [{ t: 'tiktok', a: 'guessQuick' }], { hold: [{ t: 'tiktok', a: 'guess' }] }),
+          k('Coffre', 'gift', 'amber', [{ t: 'tiktok', a: 'treasure' }]),
+          k('Enregistrer', 'rec', 'red', [{ t: 'tiktok', a: 'record' }]),
+          k('Galerie', 'film', 'slate', [{ t: 'tiktok', a: 'gallery' }]),
         ] },
       ] },
       { id: 'gaming', name: 'Gaming', icon: 'game', pages: [{ id: 'g1', name: 'Jeu', keys: [
         k('Morts', 'skull', 'red', [{ t: 'counter', id: 'deaths', op: 'inc', n: 1 }], { hold: [{ t: 'counter', id: 'deaths', op: 'reset' }] }),
         k('GG', 'trophy', 'lime', [{ t: 'sound', id: 'b-win' }, { t: 'overlay', text: 'GG !', ms: 4000 }]),
         k('Raté', 'down', 'slate', [{ t: 'sound', id: 'b-fail' }]),
-        k('Clip', 'film', 'blue', [{ t: 'obs', a: 'replay' }]),
+        k('Temps fort', 'star', 'blue', [{ t: 'tiktok', a: 'highlight' }]),
         k('Discord', 'speakerOff', 'violet', [{ t: 'mute', target: 'app:discord.exe', v: 'toggle' }]),
         k('Rappel', 'chat', 'pink', [{ t: 'text', text: 'Abonnez-vous ❤' }]),
       ] }] },
@@ -108,7 +114,12 @@
       { id: 'a3', name: 'Objectif cadeaux', on: true, trig: { t: 'counter', id: 'gifts', at: 50, repeat: false }, steps: [{ t: 'sound', id: 'b-applause' }, { t: 'overlay', text: 'Objectif atteint, merci ! 🎉', ms: 10000 }] },
     ];
     let banner = null, bannerT = null;
-    const obs = { on: true, host: '127.0.0.1', port: 4455, hasPass: true, status: 'ok', error: '', scene: 'Caméra', scenes: ['Caméra', 'Jeu', 'Discussion', 'Pause'], streaming: false, recording: false, recPaused: false, replay: true, vcam: false, inputs: ['Micro', 'Son du bureau', 'Discord'], muted: [] };
+    const tiktok = { found: true, global: true,
+      acts: { start: 'ctrl+alt+shift+l', stop: 'ctrl+alt+shift+k', highlight: 'ctrl+h', wave: 'alt+h', pollQuick: 'ctrl+alt+q', pollText: 'ctrl+alt+t', chat: 'ctrl+alt+o', chatZoom: null, chatInput: null, activity: null, camera: 'ctrl+alt+shift+c', mic: null, speaker: null, record: null, gallery: 'ctrl+g', treasure: null, guess: 'ctrl+alt+g', guessQuick: 'ctrl+alt+c', wishes: null, alert: null },
+      suggest: { start: 'ctrl+alt+shift+l', stop: 'ctrl+alt+shift+k', camera: 'ctrl+alt+shift+c', mic: 'ctrl+alt+shift+m', speaker: 'ctrl+alt+shift+o', record: 'ctrl+alt+shift+r', treasure: 'ctrl+alt+shift+b', wishes: 'ctrl+alt+shift+w', alert: 'ctrl+alt+shift+x', chatZoom: 'ctrl+alt+shift+z', chatInput: 'ctrl+alt+shift+i', activity: 'ctrl+alt+shift+a' },
+      scenes: [{ name: 'Écran + caméra', orientation: 'vertical', combo: 'ctrl+alt+shift+1', suggest: 'ctrl+alt+shift+1' }, { name: 'Jeu', orientation: 'vertical', combo: 'ctrl+alt+shift+2', suggest: 'ctrl+alt+shift+2' }, { name: 'Discussion', orientation: 'vertical', combo: null, suggest: 'ctrl+alt+shift+3' }] };
+    const TTL = { start: 'Démarrer le LIVE', stop: 'Arrêter le LIVE', highlight: 'Temps fort', wave: 'Saluer', pollQuick: 'Sondage rapide', pollText: 'Sondage texte', chat: 'Chat', camera: 'Caméra', record: 'Enregistrement', gallery: 'Galerie', treasure: 'Coffre au trésor', guess: 'Jeu de devinettes', guessQuick: 'Devinette', wishes: 'Vœux', alert: 'Alerte', mic: 'Micro LIVE Studio', speaker: 'Sortie LIVE Studio', chatZoom: 'Zoom du chat', chatInput: 'Commentaire', activity: 'Activité' };
+    const obs = { on: false, host: '127.0.0.1', port: 4455, hasPass: true, status: 'off', error: '', scene: 'Caméra', scenes: ['Caméra', 'Jeu', 'Discussion', 'Pause'], streaming: false, recording: false, recPaused: false, replay: true, vcam: false, inputs: ['Micro', 'Son du bureau', 'Discord'], muted: [] };
     const playing = new Map();
     const fades = [];
     const emit = m => setTimeout(() => onMessage(JSON.parse(JSON.stringify(m))), 0);
@@ -117,7 +128,7 @@
       t: 'state', name: 'PC de démo', version: window.ONDA_VERSION, now: Date.now(), engine: 'ok', audio: view(), media, scenes, macros, sounds,
       builtins: Object.entries(BUILTINS).map(([k, b]) => ({ kind: k, name: b[0], icon: b[1], color: b[2] })), playing: [...playing.keys()], player: true,
       voices: [{ name: 'Microsoft Denise', lang: 'fr-FR' }, { name: 'Microsoft Henri', lang: 'fr-FR' }], music, hidden, order, pins,
-      duck: Object.assign({}, duck, { active: !!ducked }), limit, live, timer, soundVol, tts, hotkeys: {}, hotkeyErrors: [], panic: !!panic, solo: solo ? solo.key : null, undo, counters, autos, banner, obs,
+      duck: Object.assign({}, duck, { active: !!ducked }), limit, live, timer, soundVol, tts, hotkeys: {}, hotkeyErrors: [], panic: !!panic, solo: solo ? solo.key : null, undo, counters, autos, banner, obs, tiktok,
     });
     const find = t => t === 'out' ? st.out : t === 'in' ? st.in : st.apps.find(a => 'app:' + a.key === t);
     emit({ t: 'auth', ok: true, local: false });
@@ -210,6 +221,13 @@
         case 'open': case 'url': emit({ t: 'toast', kind: 'ok', text: 'Ouvert sur le PC : ' + (s.path || s.url) }); break;
         case 'http': emit({ t: 'toast', kind: 'ok', text: 'Requête ' + s.method + ' envoyée' }); break;
         case 'system': emit({ t: 'toast', kind: 'ok', text: 'Windows : ' + s.a }); break;
+        case 'tiktok': {
+          const sc = s.a === 'scene' ? (tiktok.scenes.find(x => x.name === s.scene) || tiktok.scenes[s.i]) : null;
+          const combo = s.a === 'scene' ? sc && sc.combo : tiktok.acts[s.a];
+          const label = s.a === 'scene' ? 'Scène « ' + (sc ? sc.name : '?') + ' »' : TTL[s.a];
+          emit(combo ? { t: 'toast', kind: 'ok', text: 'LIVE Studio : ' + label } : { t: 'toast', kind: 'error', text: 'Donne un raccourci à « ' + label + ' » dans LIVE Studio' });
+          break;
+        }
         case 'mic': st.in.mute = s.v === 'off' ? true : s.v === 'on' ? false : !st.in.mute; snapshot(); break;
         case 'mute': tgts(s.target).forEach(t => { const o = find(t); if (o) o.mute = flip(s.v, o.mute); }); snapshot(); break;
         case 'vol': tgts(s.target).forEach(t => { const o = find(t); if (o) fades.push({ target: t, from: o.vol, to: s.v, t0: Date.now(), ms: s.ms || 1 }); }); break;
@@ -321,6 +339,7 @@
         case 'banner.show': showBanner(m.text, m.ms); break;
         case 'banner.hide': showBanner('', 0); break;
         case 'obs.set': ['on', 'host', 'port'].forEach(k => { if (m[k] != null) obs[k] = m[k]; }); if (m.pass) obs.hasPass = true; obs.status = obs.on ? 'ok' : 'off'; snapshot(); break;
+        case 'tiktok.refresh': snapshot(); break;
         case 'obs.action': step(Object.assign({ t: 'obs' }, m.step)); break;
         case 'config.export': emit({ t: 'export', data: { app: 'onda', format: 1, version: window.ONDA_VERSION, exported: new Date().toISOString(), cfg: { deck, counters, autos, scenes, macros } } }); break;
         case 'config.import': { const c = m.data && m.data.cfg; if (c && c.deck) { deck = c.deck; sendDeck(); } if (c && c.counters) counters = c.counters; if (c && c.autos) autos = c.autos; snapshot(); emit({ t: 'toast', kind: 'ok', text: 'Configuration importée' }); break; }

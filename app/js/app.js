@@ -27,7 +27,7 @@
     icons: {}, covers: {}, lv: { o: 0, i: 0, a: {} }, pair: null,
     activeScene: LS.get('scene', null), mediaApp: null, page: 'live', deckTab: LS.get('deckTab', 'deck'), mxFilter: LS.get('mxFilter', 'all'),
     editScenes: false, editDeck: false, showHidden: false, sheet: null,
-    deck: null, images: {}, counters: [], autos: [], banner: null, obs: { on: false, status: 'off', scenes: [], inputs: [], muted: [] },
+    deck: null, images: {}, counters: [], autos: [], banner: null, obs: { on: false, status: 'off', scenes: [], inputs: [], muted: [] }, tiktok: { found: false, global: true, acts: {}, scenes: [], suggest: {} },
     keyRun: new Set(), autoRun: new Set(), dProfile: LS.get('dProfile', null), dPage: LS.get('dPage', null), dHist: [], armed: null, sdFull: false,
   };
   let demo = null;
@@ -917,8 +917,30 @@
   const KEY_NAMES = /^(ctrl|control|shift|alt|win|space|enter|tab|esc|escape|backspace|up|down|left|right|home|end|pageup|pagedown|insert|delete|playpause|next|prev|stop|volumeup|volumedown|volumemute|printscreen|pause|scrolllock|num[0-9*+\-./]|[a-z0-9]|f([1-9]|1[0-9]|2[0-4]))$/;
   const validCombo = c => { const p = String(c || '').toLowerCase().replace(/\s/g, '').split('+').filter(Boolean); return p.length > 0 && p.length <= 5 && p.every(k => KEY_NAMES.test(k)); };
   /* ───────── Étapes : éditeur commun (actions, touches, automatisations) ───────── */
-  const STEP_GROUPS = [['live', 'Live et son'], ['deck', 'Deck et enchaînements'], ['pc', 'PC et Windows'], ['web', 'OBS et web']];
+  const STEP_GROUPS = [['tiktok', 'TikTok LIVE Studio'], ['live', 'Live et son'], ['deck', 'Deck et enchaînements'], ['pc', 'PC et Windows'], ['web', 'Web et OBS']];
+  const TT_ACTS = [['start', 'Démarrer le LIVE', 'live'], ['stop', 'Arrêter le LIVE', 'flag'], ['scene', 'Passer à une scène', 'layers'], ['highlight', 'Mettre en avant un temps fort', 'star'], ['wave', 'Saluer tes spectateurs', 'wave'],
+    ['pollQuick', 'Sondage rapide', 'chat'], ['pollText', 'Sondage texte', 'chat'], ['chat', 'Détacher / replacer le chat', 'bubble'], ['chatZoom', 'Zoom rapide du chat', 'search'], ['chatInput', 'Saisie de commentaire', 'type'], ['activity', 'Section Activité', 'bell'],
+    ['camera', 'Activer / désactiver la caméra', 'cam'], ['mic', 'Micro de LIVE Studio', 'micOff'], ['speaker', 'Son de sortie de LIVE Studio', 'speakerOff'], ['record', 'Enregistrement local', 'rec'], ['gallery', 'Galerie d’enregistrements', 'film'],
+    ['treasure', 'Créer un coffre au trésor', 'gift'], ['guess', 'Jeu de devinettes', 'dice'], ['guessQuick', 'Lancer la devinette suggérée', 'dice'], ['wishes', 'Vœux des spectateurs', 'sparkle'], ['alert', 'Supprimer la source d’alerte', 'x']];
+  const ttAct = a => TT_ACTS.find(x => x[0] === a) || TT_ACTS[3];
+  const prettyCombo = c => String(c || '').split('+').map(k => k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)).join(' + ');
+  function ttScene(s) {
+    const list = (S.tiktok && S.tiktok.scenes) || [];
+    if (s.scene) { const f = list.find(x => x.name === s.scene); if (f) return f; }
+    return Number.isInteger(s.i) ? list[s.i] || null : null;
+  }
+  function ttCombo(s) {
+    const t = S.tiktok || {};
+    if (s.a === 'scene') { const sc = ttScene(s); return sc ? sc.combo : null; }
+    return (t.acts || {})[s.a] || null;
+  }
+  function ttSuggest(s) {
+    const t = S.tiktok || {};
+    if (s.a === 'scene') { const sc = ttScene(s); return sc ? sc.suggest : null; }
+    return (t.suggest || {})[s.a] || null;
+  }
   const STEP_DEFS = [
+    ['tiktok', 'TikTok LIVE Studio', 'live', () => ({ a: 'highlight' }), 'tiktok'],
     ['scene', 'Appliquer une scène', 'layers', () => ({ id: (S.scenes[0] || {}).id || '' }), 'live'],
     ['sound', 'Jouer un son', 'music', () => ({ id: (S.sounds[0] || {}).id || '' }), 'live'],
     ['randomSound', 'Son au hasard', 'dice', () => ({ ids: [] }), 'live'],
@@ -964,6 +986,24 @@
   function stepBody(s, i) {
     const o = S.obs || {};
     switch (s.t) {
+      case 'tiktok': {
+        const t = S.tiktok || {};
+        let h = selectHtml('a', s.a, TT_ACTS.map(x => [x[0], x[1]])).replace('data-f="a"', 'data-f="a" data-rr');
+        if (s.a === 'scene') {
+          const l = (t.scenes || []).map(sc => [sc.name, sc.name + (sc.orientation === 'horizontal' && !/\(horizontal\)$/.test(sc.name) ? ' (horizontal)' : '')]);
+          let cur = s.scene;
+          if (!cur && Number.isInteger(s.i) && t.scenes && t.scenes[s.i]) cur = t.scenes[s.i].name;
+          if (!l.length) l.push([cur || '', cur || 'Aucune scène trouvée']);
+          else if (cur && !l.some(x => x[0] === cur)) l.unshift([cur, cur + ' (introuvable)']);
+          h += selectHtml('scene', cur || l[0][0], l).replace('data-f="scene"', 'data-f="scene" data-rr');
+          if (!s.scene && l[0][0]) s.scene = cur || l[0][0];
+        }
+        const c = ttCombo(s), sug = ttSuggest(s);
+        if (!t.found) h += '<p class="note warn">LIVE Studio n’est pas installé sur ce PC.</p>';
+        else if (c) h += `<p class="note ok">Raccourci LIVE Studio : <b>${esc(prettyCombo(c))}</b></p>`;
+        else h += `<p class="note warn">Pas encore de raccourci dans LIVE Studio${sug ? ` : mets <b>${esc(prettyCombo(sug))}</b>` : ''}${s.a === 'scene' ? ' (clic droit sur la scène › Définir un raccourci)' : ' (Paramètres › Raccourcis)'}.</p>`;
+        return h;
+      }
       case 'keys': return inputHtml('combo', s.combo, 'ctrl+alt+1');
       case 'scene': return selectHtml('id', s.id, S.scenes.map(x => [x.id, x.name]));
       case 'sound': return selectHtml('id', s.id, S.sounds.map(x => [x.id, x.name]));
@@ -1016,14 +1056,14 @@
       if (!arr.length) { box.innerHTML = item({ tag: 'div', title: opts.empty || 'Aucune étape', sub: opts.emptySub || 'Son, scène, micro, OBS, touches, site web…' }); return; }
       const o = S.obs || {};
       box.innerHTML = `<datalist id="obsScenes">${(o.scenes || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="obsInputs">${(o.inputs || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>`
-        + arr.map((s, i) => `<div class="step" data-i="${i}"><span class="st-n">${i + 1}</span><div class="st-b"><b>${Icon(stepDef(s.t)[2])}${esc(stepDef(s.t)[1])}</b>${stepBody(s, i)}</div>
+        + arr.map((s, i) => `<div class="step" data-i="${i}"><span class="st-n">${i + 1}</span><div class="st-b"><b>${Icon(s.t === 'tiktok' ? ttAct(s.a)[2] : stepDef(s.t)[2])}${esc(s.t === 'tiktok' ? 'LIVE Studio · ' + ttAct(s.a)[1] : stepDef(s.t)[1])}</b>${stepBody(s, i)}</div>
         <div class="moves"><button class="x" type="button" data-up aria-label="Monter">${rot(-90)}</button><button class="x" type="button" data-down aria-label="Descendre">${rot(90)}</button></div>
         <button class="x" type="button" data-rm aria-label="Retirer">${Icon('x')}</button></div>`).join('');
       box.querySelectorAll('.step').forEach(row => {
         const i = +row.dataset.i, s = arr[i];
         const val = el => (el.dataset.num != null ? (el.value === '' ? 0 : Number(el.value)) : el.value);
         row.querySelectorAll('input[data-f], textarea[data-f]').forEach(inp => inp.addEventListener('input', () => { s[inp.dataset.f] = val(inp); }));
-        row.querySelectorAll('select[data-f]').forEach(inp => inp.addEventListener('change', () => { s[inp.dataset.f] = inp.value; }));
+        row.querySelectorAll('select[data-f]').forEach(inp => inp.addEventListener('change', () => { s[inp.dataset.f] = inp.value; if (inp.dataset.f === 'scene') delete s.i; if (inp.dataset.rr != null) render(); }));
         row.querySelectorAll('.chip[data-f]').forEach(b => b.addEventListener('click', () => {
           s[b.dataset.f] = b.dataset.num != null ? Number(b.dataset.v) : b.dataset.v;
           if (b.dataset.rr != null) { render(); return; }
@@ -1045,7 +1085,12 @@
       if (arr.length >= 32) { toast('32 étapes maximum', 'error'); return; }
       const items = [];
       STEP_GROUPS.forEach(([g, label]) => {
-        const defs = STEP_DEFS.filter(d => d[4] === g && !(opts.noNav && (d[0] === 'page' || d[0] === 'profile')));
+        if (g === 'tiktok') {
+          items.push({ head: label });
+          TT_ACTS.forEach(([a, l, ic]) => items.push({ icon: ic, label: l, run: () => { const st = { t: 'tiktok', a }; if (a === 'scene') { const sc = (S.tiktok.scenes || [])[0]; if (sc) st.scene = sc.name; } arr.push(st); render(); } }));
+          return;
+        }
+        const defs = STEP_DEFS.filter(d => d[4] === g && !(opts.noNav && (d[0] === 'page' || d[0] === 'profile')) && !(d[0] === 'obs' && !S.obs.on));
         if (!defs.length) return;
         if (items.length) items.push({ sep: 1 });
         items.push({ head: label });
@@ -1061,6 +1106,7 @@
     if (arr.some(s => (s.t === 'url' || s.t === 'http') && !/^https?:\/\/.+/i.test(s.url || ''))) return 'Adresse web invalide (elle commence par https://)';
     if (arr.some(s => s.t === 'open' && !String(s.path || '').trim())) return 'Indique ce qu’il faut ouvrir';
     if (arr.some(s => (s.t === 'tts' || s.t === 'text') && !String(s.text || '').trim())) return 'Un texte est vide';
+    if (arr.some(s => s.t === 'tiktok' && s.a === 'scene' && !s.scene && !Number.isInteger(s.i))) return 'Choisis une scène LIVE Studio';
     if (arr.some(s => s.t === 'obs' && (s.a === 'scene' || s.a === 'mute' || s.a === 'source') && !String(s.name || '').trim())) return 'Indique le nom dans OBS';
     arr.forEach(s => { if (s.t === 'keys') s.combo = s.combo.toLowerCase().replace(/\s/g, ''); });
     return null;
@@ -1202,6 +1248,12 @@
     if (b === 'none') return {};
     if (b === 'auto') {
       const first = (k.steps || []).find(s => s.t !== 'wait');
+      if (first && first.t === 'tiktok') {
+        if (!S.tiktok.found) return { dim: true, sub: 'LIVE Studio absent' };
+        if (!ttCombo(first)) return { dim: true, sub: 'Raccourci à régler' };
+        if (first.a === 'scene') { const sc = ttScene(first); return { sub: sc ? sc.name : '' }; }
+        return {};
+      }
       b = autoBind(first); if (!b) return {};
       if (first.t === 'volStep') { const r = evalBind(b); return { sub: r.sub, dim: r.dim }; }
     }
@@ -1214,7 +1266,7 @@
     S.scenes.forEach(s => o.push(['scene:' + s.id, 'Scène : ' + s.name]));
     S.sounds.forEach(s => o.push(['sound:' + s.id, 'Son : ' + s.name]));
     S.macros.forEach(m => o.push(['macro:' + m.id, 'Action : ' + m.name]));
-    [['stream', 'stream'], ['record', 'enregistrement'], ['recPause', 'pause enreg.'], ['replay', 'replay'], ['vcam', 'caméra virtuelle']].forEach(([k, l]) => o.push(['obs:' + k, 'OBS : ' + l]));
+    if (S.obs.on) [['stream', 'stream'], ['record', 'enregistrement'], ['recPause', 'pause enreg.'], ['replay', 'replay'], ['vcam', 'caméra virtuelle']].forEach(([k, l]) => o.push(['obs:' + k, 'OBS : ' + l]));
     ((S.obs && S.obs.scenes) || []).forEach(n => o.push(['obsScene:' + n, 'Scène OBS : ' + n]));
     ((S.obs && S.obs.inputs) || []).forEach(n => o.push(['obsMute:' + n, 'Source OBS : ' + n]));
     if (cur && !o.some(x => x[0] === cur)) o.push([cur, cur]);
@@ -1596,7 +1648,7 @@
     const d = a ? JSON.parse(JSON.stringify(a)) : { id: null, name: '', on: true, trig: { t: 'liveStart' }, steps: [] };
     const sh = openSheet(`${head(a ? 'Modifier l’automatisation' : 'Nouvelle automatisation')}
       <div class="field"><label for="aName">Nom</label><input class="input" id="aName" maxlength="40" value="${esc(d.name)}" placeholder="Rappel abonnement"></div>
-      <div class="field"><label for="aTrig">Quand</label><select class="input" id="aTrig">${TRIG_DEFS.map(([t, l]) => `<option value="${t}"${d.trig.t === t ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><div id="aParams"></div></div>
+      <div class="field"><label for="aTrig">Quand</label><select class="input" id="aTrig">${TRIG_DEFS.filter(([t]) => S.obs.on || !t.startsWith('obs') || d.trig.t === t).map(([t, l]) => `<option value="${t}"${d.trig.t === t ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><div id="aParams"></div></div>
       <div class="sec"><div class="sec-h"><h2>Alors</h2><button class="link-btn" id="aAdd" type="button">+ Ajouter</button></div><div class="list" id="aSteps"></div></div>
       <div class="sec"><div class="list">${sw('aOn', d.on, 'Activée', '', 'wand')}</div></div>
       <div class="btn-row">${a ? `<button class="btn danger" id="aDel" type="button" style="width:auto" aria-label="Supprimer">${Icon('trash')}</button><button class="btn ghost" id="aTest" type="button" style="width:auto">${Icon('play')}Tester</button>` : ''}<button class="btn primary" id="aSave" type="button">Enregistrer</button></div>`, 'auto');
@@ -1736,7 +1788,7 @@
   let setSig = '';
   function settingsSig() {
     const a = S.audio || {};
-    return JSON.stringify([S.local, S.mode, (a.outs || []).map(d => d.id), (a.ins || []).map(d => d.id), a.out && a.out.id, a.in && a.in.id, S.duck.on, S.duck.release, S.voices.length, S.tts.voice, S.hotkeys, S.hotkeyErrors, S.pair && [S.pair.code, S.pair.devices.map(d => [d.id, d.online, d.name])], LS.get('accent', 'lagon'), S.player, S.obs.on, S.obs.hasPass, S.obs.host, S.obs.port]);
+    return JSON.stringify([S.local, S.mode, (a.outs || []).map(d => d.id), (a.ins || []).map(d => d.id), a.out && a.out.id, a.in && a.in.id, S.duck.on, S.duck.release, S.voices.length, S.tts.voice, S.hotkeys, S.hotkeyErrors, S.pair && [S.pair.code, S.pair.devices.map(d => [d.id, d.online, d.name])], LS.get('accent', 'lagon'), S.player, S.obs.on, S.obs.hasPass, S.obs.host, S.obs.port, S.tiktok]);
   }
   async function renderSettings() {
     setSig = settingsSig();
@@ -1746,6 +1798,20 @@
     const panel = (icon, title, body, extra) => `<div class="panel"${extra || ''}><div class="set-h"><span class="s-ic">${Icon(icon)}</span><h3>${esc(title)}</h3></div>${body}</div>`;
     const devList = (list, cur) => (list || []).map(d => item({ cls: cur && cur.id === d.id ? 'sel' : '', attrs: `data-dev="${esc(d.id)}"`, title: d.name, right: Icon('check', 'tick') })).join('') || item({ tag: 'div', title: 'Aucun périphérique' });
     let html = '';
+    {
+      const t = S.tiktok || {};
+      const row = (label, combo, sug, extra) => `<div class="tt-row"><span>${esc(label)}${extra ? `<small>${esc(extra)}</small>` : ''}</span>${combo ? `<code class="ok">${esc(prettyCombo(combo))}</code>` : `<code class="todo">${sug ? 'À régler : ' + esc(prettyCombo(sug)) : 'À régler'}</code>`}</div>`;
+      let body;
+      if (!t.found) body = '<p class="note">TikTok LIVE Studio n’a pas été trouvé sur ce PC. Installe-le et ouvre-le une fois, puis appuie sur « Relire LIVE Studio ».</p>';
+      else {
+        const ready = TT_ACTS.filter(([a]) => a !== 'scene' && t.acts[a]).length + (t.scenes || []).filter(x => x.combo).length;
+        body = `<p class="note">Onda déclenche LIVE Studio avec ses <b>raccourcis clavier</b>. Ceux déjà réglés sont repris tout seuls (${ready} prêts). Pour les autres : LIVE Studio › Paramètres › Raccourcis, clique dans la case et tape le raccourci proposé. Pour une scène : clic droit sur la scène › Définir un raccourci.</p>`
+          + (t.global ? '' : '<p class="note warn">Active « Activer les raccourcis clavier globaux » dans LIVE Studio › Paramètres › Raccourcis, sinon ils ne marchent que quand LIVE Studio est au premier plan.</p>')
+          + `<div class="tt-list"><div class="tt-h">Scènes</div>${(t.scenes || []).map(sc => row(sc.name, sc.combo, sc.suggest, sc.orientation === 'horizontal' && !/\(horizontal\)$/.test(sc.name) ? 'horizontal' : '')).join('') || '<p class="note">Aucune scène.</p>'}
+            <div class="tt-h">Fonctions</div>${TT_ACTS.filter(([a]) => a !== 'scene').map(([a, l]) => row(l, t.acts[a], (t.suggest || {})[a])).join('')}</div>`;
+      }
+      html += panel('live', 'TikTok LIVE Studio', body + `<div class="btn-row" style="margin-top:12px"><button class="btn ghost sm" id="ttRefresh" type="button">${Icon('refresh')}Relire LIVE Studio</button></div>`);
+    }
     if (S.local) html += panel('qr', 'Appairer un téléphone', '<div id="pairSec"></div>');
     html += panel('headphones', 'Sortie audio', `<div class="list">${devList(a.outs, a.out)}</div>`);
     html += panel('mic', 'Micro', `<div class="list">${devList(a.ins, a.in)}</div>`);
@@ -1767,12 +1833,12 @@
       html += panel('music', 'Sortie des sons', `<div class="field" style="margin-top:0"><label for="sSink">Périphérique</label><select class="input" id="sSink"><option value="">Sortie par défaut de Windows</option>${sinks.map(s => `<option value="${esc(s.id)}"${st.sink === s.id ? ' selected' : ''}>${esc(s.label || 'Périphérique')}</option>`).join('')}</select></div><p class="note">Choisis la sortie captée par TikTok LIVE Studio pour que le public entende les sons.</p>`);
       html += panel('cam', 'Incrustation vidéo', `<div class="ov-url"><code id="ovUrl">${esc((S.pair && S.pair.overlay) || '')}</code><button class="mini" id="ovCopy" type="button">${Icon('copy')}Copier</button></div><p class="note">Ajoute cette adresse comme source navigateur (OBS, LIVE Studio…) pour afficher le titre en cours, le chrono, le minuteur, « micro coupé », le bandeau et les compteurs. Options : <code>?style=mini</code>, <code>?only=music,chrono,banner,counters,rec</code>, <code>?pos=bottom-right</code>, <code>?hidepaused</code>.</p>`);
     }
-    html += panel('broadcast', 'OBS Studio', `<div class="list">${sw('obsOn', S.obs.on, 'Piloter OBS', 'Scènes, stream, enregistrement, sources', 'broadcast')}</div>
-      <p class="note obs-st" id="obsSt">${esc(obsStatusText())}</p>
+    html += panel('broadcast', 'OBS Studio (facultatif)', `<div class="list">${sw('obsOn', S.obs.on, 'Piloter OBS', 'Scènes, stream, enregistrement, sources', 'broadcast')}</div>
+      ${S.obs.on ? `<p class="note obs-st" id="obsSt">${esc(obsStatusText())}</p>
       <div class="row2"><div class="field"><label for="obsHost">Adresse</label><input class="input" id="obsHost" value="${esc(S.obs.host || '127.0.0.1')}" autocomplete="off" spellcheck="false"></div><div class="field" style="max-width:120px"><label for="obsPort">Port</label><input class="input" id="obsPort" type="number" value="${S.obs.port || 4455}"></div></div>
       <div class="field"><label for="obsPass">Mot de passe</label><input class="input" id="obsPass" type="password" placeholder="${S.obs.hasPass ? '•••••••• (enregistré)' : 'Mot de passe du serveur WebSocket'}" autocomplete="off"></div>
       <div class="btn-row" style="margin-top:12px"><button class="btn ghost sm" id="obsSave" type="button">${Icon('link')}Enregistrer et connecter</button></div>
-      <p class="note">Dans OBS : Outils › Paramètres du serveur WebSocket › Activer, puis copie le mot de passe affiché.</p>`);
+      <p class="note">Dans OBS : Outils › Paramètres du serveur WebSocket › Activer, puis copie le mot de passe affiché.</p>` : ''}`);
     html += panel('download', 'Sauvegarde', `<div class="list">${item({ icon: 'download', title: 'Exporter la configuration', sub: 'Stream Deck, scènes, sons, actions, automatisations…', attrs: 'id="cfgExport"', right: Icon('chevron') })}${item({ icon: 'upload', title: 'Importer une configuration', sub: 'Remplace la configuration actuelle', attrs: 'id="cfgImport"', right: Icon('chevron') })}${item({ icon: 'refresh', title: 'Réinitialiser le Stream Deck', cls: 'danger', attrs: 'id="deckReset"' })}</div>`);
     html += panel('palette', 'Apparence', `<div class="swatches" id="accents">${ACCENTS.map(([k, l, c1, c2]) => `<button class="swatch${LS.get('accent', 'lagon') === k ? ' on' : ''}" type="button" data-acc="${k}" title="${esc(l)}" style="background:linear-gradient(135deg, ${c1}, ${c2})"></button>`).join('')}</div>
       <div class="list" style="margin-top:16px">${sw('prefHaptics', LS.get('haptics', true), 'Vibrations', '', 'phone')}${Platform.kind === 'android' ? sw('prefAwake', LS.get('awake', true), 'Écran toujours allumé', '', 'sparkle') : ''}</div>`);
@@ -1819,12 +1885,13 @@
     wireSwitch(box.querySelector('#prefAuto'), v => Platform.desktop.setSetting('autostart', v));
     wireSwitch(box.querySelector('#prefTray'), v => Platform.desktop.setSetting('tray', v));
     wireSwitch(box.querySelector('#obsOn'), v => send({ t: 'obs.set', on: v }));
-    on('obsSave', () => {
+    if (box.querySelector('#obsSave')) on('obsSave', () => {
       const m = { t: 'obs.set', on: true, host: box.querySelector('#obsHost').value.trim(), port: Number(box.querySelector('#obsPort').value) || 4455 };
       const pass = box.querySelector('#obsPass').value;
       if (pass) m.pass = pass;
       send(m); box.querySelector('#obsPass').value = ''; toast('Connexion à OBS…');
     });
+    on('ttRefresh', () => { send({ t: 'tiktok.refresh' }); toast('LIVE Studio relu'); });
     on('cfgExport', () => send({ t: 'config.export' }));
     on('cfgImport', () => {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
@@ -1869,7 +1936,7 @@
     switch (m.t) {
       case 'state': {
         if (m.now) S.offset = m.now - Date.now();
-        const keys = ['audio', 'media', 'scenes', 'macros', 'sounds', 'builtins', 'playing', 'music', 'hidden', 'order', 'pins', 'name', 'version', 'engine', 'player', 'voices', 'duck', 'limit', 'live', 'timer', 'soundVol', 'tts', 'hotkeys', 'hotkeyErrors', 'panic', 'solo', 'undo', 'counters', 'autos', 'banner', 'obs'];
+        const keys = ['audio', 'media', 'scenes', 'macros', 'sounds', 'builtins', 'playing', 'music', 'hidden', 'order', 'pins', 'name', 'version', 'engine', 'player', 'voices', 'duck', 'limit', 'live', 'timer', 'soundVol', 'tts', 'hotkeys', 'hotkeyErrors', 'panic', 'solo', 'undo', 'counters', 'autos', 'banner', 'obs', 'tiktok'];
         keys.forEach(k => { if (m[k] !== undefined) S[k] = m[k] == null && Array.isArray(S[k]) ? [] : m[k]; });
         if (S.pendingPin) { const mc = S.macros.find(x => x.name === S.pendingPin); if (mc) { S.pendingPin = null; if (!S.pins.includes('macro:' + mc.id)) send({ t: 'pin.toggle', pin: 'macro:' + mc.id }); } }
         $('pcName').textContent = S.name;
